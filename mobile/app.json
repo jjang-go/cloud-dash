@@ -1,0 +1,1 @@
+{"expo":{"name":"Cloud Dash","slug":"cloud-dash-flight","version":"3.0.1","orientation":"default","userInterfaceStyle":"light","ios":{"supportsTablet":true,"bundleIdentifier":"com.example.clouddashflight","infoPlist":{"NSLocalNetworkUsageDescription":"같은 네트워크에서 게임 서버에 연결해 함께 비행합니다."}},"android":{"package":"com.example.clouddashflight","permissions":["INTERNET"]}}}

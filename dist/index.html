@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Cloud Dash · 구름섬 그랑프리</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<symbol id="vol" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path d="M16 9Q19 12 16 15M19 5Q25 12 19 19"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z" fill="currentColor"/><path d="M16 10L21 15M21 10L16 15"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M6 5H2Q2 12 8 12M18 5H22Q22 12 16 12M12 15V20M8 21H16"/><path d="M6 3H18V8Q18 15 12 16Q6 15 6 8Z" fill="#ffb511"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M20 15V20H15M9 20H4V15"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M4 22V3Q8 1 13 3T22 3V15Q18 17 13 15T4 15" stroke-width="1.8"/><path stroke="none" fill="currentColor" d="M4 3L8.5 2V6L4 7ZM13 3L17.5 4V8L13 7ZM8.5 6L13 7V11L8.5 10ZM17.5 8L22 7V11L17.5 12ZM4 11L8.5 10V14L4 15ZM13 11L17.5 12V16L13 15Z"/></symbol>
+<symbol id="pauseIcon" viewBox="0 0 24 24"><path d="M8 6V18M16 6V18" stroke-width="5"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M14 2L3 14H11L10 22L21 9H13Z"/></symbol>
+<symbol id="feather" viewBox="0 0 64 64"><g stroke="#105989" stroke-width="3"><path fill="#4defcc" d="M13 52C6 34 22 3 55 5L53 21L42 25L52 27L43 40L30 40L37 45Q27 52 13 52Z"/><path d="M7 59L43 17" stroke-width="5"/><path d="M12 53L40 20" stroke="#fff" stroke-width="2.5"/></g></symbol>
+<symbol id="wake" viewBox="0 0 64 64"><g fill="#6fdfff" stroke="#224885" stroke-width="3"><path d="M5 10Q31 1 59 12L56 22Q28 14 8 21ZM11 27Q30 20 53 28L49 37Q30 33 15 39ZM20 44Q32 38 45 42L31 59Z"/><path stroke="#fff" d="M13 13Q34 8 49 14M19 30L35 28"/></g></symbol>
+<symbol id="sun" viewBox="0 0 64 64"><path fill="#ffbe29" stroke="#c26520" stroke-width="3" d="M32 2L40 13L53 10L51 24L62 32L51 40L53 54L40 51L32 62L24 51L10 54L13 40L2 32L13 24L10 10L24 13Z"/><circle cx="32" cy="32" r="17" fill="#ffef4b" stroke="#ff8a09"/><path d="M35 18L21 34H30L28 46L43 30H34Z" fill="#fff" stroke="#f59316" stroke-width="1.5"/></symbol>
+<symbol id="rain" viewBox="0 0 64 64"><path d="M14 39C-2 37 1 16 16 17C22 0 46 1 48 19C64 17 66 39 50 39Z" fill="#8e9bff" stroke="#2f3670" stroke-width="3.6"/><path d="M23 17Q28 10 37 14" stroke="#e5f6ff" stroke-width="4"/><path d="M17 47L13 55M34 47L28 60M49 47L45 55" stroke="#168fdd" stroke-width="6"/></symbol>
+<symbol id="eclipse" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#ffcf37" stroke="#ab5219"/><circle cx="28" cy="29" r="23" fill="#413875" stroke="#241d5b"/><path d="M43 26L47 36L57 40L47 44L43 54L39 44L29 40L39 36Z" fill="#fff9b8" stroke="#ffcf32"/><circle cx="19" cy="19" r="4" fill="#8574cf" stroke="none"/></symbol>
+
+<symbol id="mirror" viewBox="0 0 64 64"><g stroke="#244881" stroke-width="3"><path d="M12 52Q-3 43 10 32Q12 18 27 24Q38 14 49 31Q67 37 55 52Z" fill="white"/><ellipse cx="34" cy="28" rx="21" ry="24" fill="#7a95ff"/><ellipse cx="34" cy="28" rx="15" ry="18" fill="#88f8ff"/><path d="M25 28L36 17M28 35L42 21" stroke="white" stroke-width="4"/></g></symbol>
+<symbol id="frost" viewBox="0 0 64 64"><g stroke="#2277bc" stroke-width="6"><path d="M32 4V60M8 18L56 46M8 46L56 18M23 9L32 17L41 9M23 55L32 47L41 55M8 28L19 24L16 14M48 50L45 40L56 36M8 36L19 40L16 50M48 14L45 24L56 28"/><path stroke="#76f7ff" stroke-width="3" d="M32 4V60M8 18L56 46M8 46L56 18"/></g></symbol>
+<symbol id="comet" viewBox="0 0 64 64"><path d="M6 57Q6 28 40 12L54 30Q24 33 6 57Z" fill="#41d9f2" stroke="#3157a9" stroke-width="3"/><path stroke="#cb67f7" stroke-width="4" d="M15 58Q29 40 51 39"/><path fill="#ffde42" stroke="#ad5d28" d="M45 3L50 14L62 16L53 25L55 37L44 31L33 37L35 25L26 16L39 14Z"/></symbol>
+<symbol id="lift" viewBox="0 0 64 64"><path stroke="#9d4b1d" fill="#ffa936" d="M10 26L32 3L54 26L42 24V49L22 55V24Z"/><path d="M11 35Q0 52 42 39Q69 31 51 29M17 49Q4 63 35 57Q62 50 51 48" stroke="#b14918" stroke-width="7"/><path d="M11 35Q0 52 42 39Q69 31 51 29M17 49Q4 63 35 57Q62 50 51 48" stroke="#ffdc68" stroke-width="3"/></symbol>
+<symbol id="mini" viewBox="0 0 64 64"><g transform="rotate(-27 32 32)" stroke="#492278" stroke-width="3"><circle cx="32" cy="32" r="21" fill="#cf77fc"/><path d="M20 20Q31 13 42 21" stroke="#f5d8ff" stroke-width="5"/><path d="M11 23C-9 24 -9 46 32 46S73 24 53 23V30C68 34 -4 34 11 30Z" fill="#ffcc52"/></g><circle cx="49" cy="7" r="4" fill="#ffda14" stroke="#9638d8"/></symbol>
+
+<symbol id="empty" viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" stroke="#d7a0ff" stroke-width="7"/><text x="32" y="44" text-anchor="middle" fill="white" stroke="none" font-size="36">?</text></symbol></defs></svg>
+<canvas id="sky"></canvas><canvas id="world"></canvas><canvas id="fx"></canvas>
+<header><div id="record"><svg><use href="#cup"/></svg><span>최고 기록</span> <b id="best">--:--.--</b></div>
+<div id="tools"><button id="readBook" title="아이템 도감" aria-label="아이템 도감"><svg><use href="#feather"/></svg><span>아이템 도감</span></button><button id="help" class="circle" aria-label="조작법">?</button><button id="audio" class="circle" aria-label="소리 끄기"><svg><use id="speaker" href="#vol"/></svg></button><button id="fullScreen" class="circle" aria-label="전체 화면"><svg><use href="#full"/></svg></button><button id="pause" class="circle" aria-label="일시 정지" hidden><svg><use href="#pauseIcon"/></svg></button></div>
+</header>
+<main id="menu">
+<section id="brand">
+<svg viewBox="0 0 540 306" role="img" aria-label="Cloud Dash" id="title">
+<defs>
+<linearGradient id="ice" x2="0" y2="1"><stop stop-color="white" offset=".52"/><stop stop-color="#bbebff" offset="1"/></linearGradient>
+<linearGradient id="logoGold" x2="0" y2="1"><stop stop-color="#fff790"/><stop offset=".42" stop-color="#ffe42b"/><stop offset="1" stop-color="#ff9b0d"/></linearGradient>
+<path id="cloud" fill-rule="evenodd" d="M84 44Q68 31 50 48Q43 59 47 76Q53 93 78 83L92 102Q78 117 54 114Q16 112 14 68Q12 18 57 12Q80 9 97 24ZM103 16H135V85H167V111H103ZM215 10Q263 10 263 62Q263 114 215 114Q169 114 169 62Q169 10 215 10ZM215 39C195 39 195 85 215 85C236 85 236 39 215 39ZM270 15H302V70Q302 86 316 86Q330 86 330 70V15H362V72Q362 114 316 114Q270 114 270 72ZM374 15H416Q464 15 464 63Q464 111 418 111H374ZM406 42V84H414C437 84 436 42 414 42Z"/>
+<path id="dash" fill-rule="evenodd" d="M20 125H71Q128 125 127 183Q127 240 71 240H20ZM58 157V208H67C96 208 96 157 67 157ZM126 240L160 125H214L249 240H208L204 220H169L165 240ZM176 193H197L186 149ZM330 162Q294 145 290 159C287 172 345 162 345 201Q345 252 275 241Q259 238 249 231L261 202Q301 221 304 206C308 193 252 202 252 162Q252 120 302 122Q327 122 344 133ZM356 125H394V166H427V125H465V240H427V199H394V240H356Z"/>
+<g id="letter" stroke-linejoin="round"><use href="#cloud"/><use href="#dash"/></g>
+<path id="wing" d="M0 0Q-24 8 -62 -7Q-58 14 -38 19L-52 19Q-47 34 -26 35L-36 39Q-26 52 -1 49Z"/>
+<path id="spark" d="M0 -21L6 -7L21 -5L10 6L13 21L0 14L-14 21L-11 6L-22 -5L-7 -7Z"/>
+</defs>
+<g transform="translate(63 21) rotate(-6 215 110) skewX(-12)" stroke-linejoin="round">
+<g fill="white" stroke="#164580" stroke-width="6"><use href="#wing" transform="translate(25 121)"/><use href="#wing" transform="translate(466 121) scale(-1 1)"/></g>
+<use href="#letter" y="7" stroke="white" stroke-width="29" fill="white"/>
+<use href="#letter" y="10" stroke="#102e68" stroke-width="19" fill="#102e68"/>
+<use href="#letter" y="5" stroke="#1856a2" stroke-width="16" fill="#1856a2"/>
+<use href="#letter" stroke="#12336e" stroke-width="14" fill="#12336e"/>
+<use href="#cloud" fill="url(#ice)" stroke="white" stroke-width="2"/>
+<use href="#dash" fill="url(#logoGold)" stroke="#fff686" stroke-width="3"/>
+</g>
+<g fill="#ffdc29" stroke="#fff" stroke-width="4" stroke-linejoin="round"><use href="#spark" transform="translate(55 60) rotate(-23)"/><use href="#spark" transform="translate(488 215) rotate(19) scale(.83)"/></g>
+</svg>
+<div class="course"><button id="mapPrev" class="prev" aria-label="이전 맵"></button><button id="courseName" aria-label="다음 맵 선택">구름 풍차섬</button><button id="mapNext" class="next" aria-label="다음 맵"></button></div>
+<div id="courseHint"></div>
+<div id="play"><nav id="modes"><button id="solo" aria-pressed="true">개인전</button><button id="pairs">2대2 팀전</button></nav>
+<button class="primary" id="start"><svg><use href="#check"/></svg>레이스 시작</button>
+<button id="multi">친구와 비행 <span>2~4인</span></button></div>
+</section>
+<div id="selector"><button class="circle prev" aria-label="이전 조종사"></button><div id="pilot" aria-live="polite"><strong id="name">루루</strong><div id="dots"><i></i><i></i><i></i></div></div><button class="circle next" aria-label="다음 조종사"></button></div>
+</main>
+<div id="hud" hidden>
+<div id="standing"><strong id="rank">4</strong> / 4</div>
+<span id="score"></span><div id="topStats"><span id="lap">LAP 1/2</span><b id="timer">00:00.00</b></div>
+<div id="progress"><div></div></div><div id="message"></div><div id="count"></div>
+<div id="dashpanel"><div id="speed"><b id="km">0</b> km/h</div>
+<button id="boost"><svg><use href="#bolt"/></svg><span id="bar"><i></i></span><b>SPACE</b></button></div>
+<button id="item" aria-label="아이템 사용"><svg><use id="itemIcon" href="#empty"/></svg><b id="itemKey">E</b><span id="itemLabel"></span></button>
+<div id="threat" hidden></div><div id="weatherTime" hidden></div>
+<svg id="minimap" viewBox="0 0 130 130" aria-label="코스 및 기체 위치"><defs><polyline id="mapPath" fill="none" points=""/></defs>
+<use href="#mapPath" stroke="#123f79" stroke-width="11"/><use href="#mapPath" stroke="#f4fbff" stroke-width="6"/>
+<g stroke="#133164" stroke-width="2"><circle id="dot1" r="4.6" fill="#fc6875"/><circle id="dot2" r="4.6" fill="#fc6875"/><circle id="dot3" r="4.6" fill="#fc6875"/><circle id="dot0" r="6.7" fill="#ffdd26"/></g></svg>
+<div id="stick"><div></div></div>
+</div>
+<div id="netStatus" hidden>서버에 다시 연결 중…</div>
+<aside id="watch" hidden><h2 id="watchTitle"></h2><div id="watchList"></div><p id="watchPilot"></p><button id="rate">3배속 관전</button></aside>
+<div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+<h1 id="heading"></h1><div id="guide" hidden>
+<div><b>좌우 이동</b><span>← → &nbsp; / &nbsp; A D</span></div>
+<div><b>상승 · 하강</b><span>↑ ↓ &nbsp; / &nbsp; W S</span></div>
+<div><b>부스터 · 아이템</b><span>Space · E</span></div>
+<div><b>일시 정지</b><span>Esc</span></div>
+<p>메뉴에서 ↑ ↓로 맵을, ← →로 조종사를 골라요. 두 바퀴를 모두 완주하면 종합 점수로 승부해요.</p>
+<p class="touch">왼쪽 패드로 조종하고 번개 버튼으로 가속해요. 아이템을 눌러 사용하세요.</p>
+<p>황금 링은 부스터 충전, 보라색 링은 빈 슬롯에 아이템 지급, 하늘색 링은 즉시 가속이에요. 갈림길에서는 한쪽만 통과해도 돼요.</p>
+<p>도착 순서대로 500·400·320·250점, 링마다 10점, 중앙 통과 시 3점 추가, 4연속마다 10점이에요. 방해·방어·회피 성공은 한 번에 10점씩 최대 60점이에요.</p><p>팀전은 두 명의 점수를 합산해요. 같은 팀끼리는 방해할 수 없어요. 경기 중 순위는 비행 거리 기준이에요.</p><p>아이템은 링을 지날 때의 순위에 따라 달라져요. 시작 화면의 깃털 버튼에서 효과와 확률을 확인하세요.</p></div>
+<section id="book" hidden>
+<p class="intro">보라색 링에서 하나씩 얻어요. E 키나 아이템 버튼으로 사용하세요.</p>
+<nav id="bookTabs" aria-label="도감 보기"><button id="showEffects">아이템 10종</button><button id="showOdds">순위별 확률</button></nav>
+<section id="effectsPage"><ul id="weatherList"></ul></section><section id="oddsPage" hidden>
+
+<table><thead><tr><th>아이템</th><th>1위</th><th>2위</th><th>3위</th><th>4위</th></tr></thead><tbody id="oddsBody"></tbody></table>
+<p class="explain">플레이어와 AI 모두 링을 통과하는 순간의 순위로 뽑아요. 방해할 대상이 없으면 부스터를 35 채워요. 한 번 방해받으면 4.3초간 다시 걸리지 않아요.</p></section>
+</section>
+<section id="room" hidden><p id="roomMode"></p>
+<div id="joinForm">
+<label>서버 주소<input id="endpoint" type="url" placeholder="https://… 또는 http://localhost:8080" autocapitalize="none" autocomplete="off"></label>
+<label>조종사 이름<input id="nickname" maxlength="8" placeholder="비워 두면 캐릭터 이름"></label>
+<button id="create" class="primary">방 만들기</button>
+<label>초대 코드<input id="invite" placeholder="친구의 여섯 자리 코드" maxlength="6" autocapitalize="characters"></label>
+<button id="join">코드로 참가</button><p>게임 서버를 실행한 뒤 같은 주소로 접속해 주세요. 서버 없이도 메인 화면에서 AI와 경기할 수 있어요.</p></div>
+<div id="waiting" hidden>초대 코드 <strong id="code"></strong><ol id="seats"></ol><button id="switchTeam" hidden>팀 변경</button><p id="waitText"></p><button class="primary" id="launch">함께 출발</button></div><p id="roomError" role="status"></p></section>
+<div id="result" hidden></div>
+<button class="primary" id="ok"></button><button id="back" hidden>처음으로</button>
+</section></div>
+<div id="error" hidden>3D 그래픽을 표시할 수 없습니다. WebGL을 지원하는 브라우저에서 열어 주세요.</div>
+<script src="engine.js"></script><script src="world.js"></script><script src="course.js"></script><script src="scenery.js"></script><script src="items.js"></script><script src="game.js"></script>
+<script src="online.js"></script></body></html>
