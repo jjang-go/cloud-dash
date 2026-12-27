@@ -67,7 +67,10 @@ func (l *lobby) play(conn *websocket.Conn) {
 	}
 	left := false
 	defer func() { r.detach(s, p, left) }()
+	r.Lock()
 	welcome, _ := json.Marshal(map[string]any{"op": "welcome", "code": r.code, "token": s.token, "key": s.Key})
+	r.Unlock()
+	first = command{}
 	if send(ctx, conn, welcome) != nil {
 		return
 	}

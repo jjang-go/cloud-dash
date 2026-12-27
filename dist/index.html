@@ -30,10 +30,10 @@
 
 <symbol id="empty" viewBox="0 0 64 64"><circle cx="32" cy="32" r="25" stroke="#d7a0ff" stroke-width="7"/><text x="32" y="44" text-anchor="middle" fill="white" stroke="none" font-size="36">?</text></symbol></defs></svg>
 <canvas id="sky"></canvas><canvas id="world"></canvas><canvas id="fx"></canvas>
-<header><div id="record"><svg><use href="#cup"/></svg><span>최고 기록</span> <b id="best">--:--.--</b></div>
+<header id="toolbar" hidden><button id="editAlias" title="닉네임 변경"><span id="aliasLabel"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16 16 4a3 3 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></button>
 <div id="tools"><button id="readBook" title="아이템 도감" aria-label="아이템 도감"><svg><use href="#feather"/></svg><span>아이템 도감</span></button><button id="help" class="circle" aria-label="조작법">?</button><button id="audio" class="circle" aria-label="소리 끄기"><svg><use id="speaker" href="#vol"/></svg></button><button id="fullScreen" class="circle" aria-label="전체 화면"><svg><use href="#full"/></svg></button><button id="pause" class="circle" aria-label="일시 정지" hidden><svg><use href="#pauseIcon"/></svg></button></div>
 </header>
-<main id="menu">
+<main id="menu" class="entering">
 <section id="brand">
 <svg viewBox="0 0 540 306" role="img" aria-label="Cloud Dash" id="title">
 <defs>
@@ -56,6 +56,14 @@
 </g>
 <g fill="#ffdc29" stroke="#fff" stroke-width="4" stroke-linejoin="round"><use href="#spark" transform="translate(55 60) rotate(-23)"/><use href="#spark" transform="translate(488 215) rotate(19) scale(.83)"/></g>
 </svg>
+<form id="guestForm" autocomplete="off" novalidate>
+<label for="nickname">닉네임을 정해 주세요</label>
+<div class="aliasField"><input id="nickname" type="text" placeholder="예) 구름대장" maxlength="8" required autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-describedby="aliasHint aliasError"><span id="aliasCount" aria-hidden="true">0/8</span></div>
+<p id="aliasHint">친구와 비행할 때 같은 방에 보여요.<br>실명이나 연락처는 쓰지 마세요.</p>
+<p id="aliasError" role="alert" hidden></p>
+<button class="primary" id="enterGame" type="submit"><span id="enterLabel">시작하기</span><svg aria-hidden="true"><use href="#check"/></svg></button>
+<button type="button" id="cancelAlias" hidden>취소</button>
+</form>
 <div class="course"><button id="mapPrev" class="prev" aria-label="이전 맵"></button><button id="courseName" aria-label="다음 맵 선택">구름 풍차섬</button><button id="mapNext" class="next" aria-label="다음 맵"></button></div>
 <div id="courseHint"></div>
 <div id="play"><nav id="modes"><button id="solo" aria-pressed="true">개인전</button><button id="pairs">2대2 팀전</button></nav>
@@ -99,9 +107,8 @@
 </section>
 <section id="room" hidden><p id="roomMode"></p>
 <div id="joinForm">
-<label>조종사 이름<input id="nickname" maxlength="8" placeholder="비워 두면 캐릭터 이름"></label>
 <button id="create" class="primary">방 만들기</button>
-<label>초대 코드<input id="invite" placeholder="친구의 여섯 자리 코드" maxlength="6" autocapitalize="characters"></label>
+<label>초대 코드<input id="invite" autocomplete="off" spellcheck="false" placeholder="친구의 여섯 자리 코드" maxlength="6" autocapitalize="characters"></label>
 <button id="join">코드로 참가</button><p>방을 만들면 친구에게 공유할 여섯 자리 초대 코드가 생겨요.</p></div>
 <div id="waiting" hidden>초대 코드 <strong id="code"></strong><ol id="seats"></ol><button id="switchTeam" hidden>팀 변경</button><p id="waitText"></p><button class="primary" id="launch">함께 출발</button></div><p id="roomError" role="status"></p></section>
 <div id="result" hidden></div>

@@ -12,10 +12,11 @@ import (
 )
 
 const (
-	maxRooms      = 64
-	snapshotEvery = hz / 30
-	neutralAfter  = 450 * time.Millisecond
-	autoAfter     = 2500 * time.Millisecond
+	maxRooms       = 64
+	snapshotEvery  = hz / 30
+	neutralAfter   = 450 * time.Millisecond
+	autoAfter      = 2500 * time.Millisecond
+	reconnectGrace = 20 * time.Second
 )
 
 type command struct {
@@ -52,13 +53,13 @@ func (p *peer) offer(data []byte) {
 
 type seat struct {
 	pilot
-	Key            int `json:"key"`
-	token          string
-	conn           *peer
-	seen, received time.Time
-	seq            uint64
-	control        input
-	left           bool
+	Key                          int `json:"key"`
+	token                        string
+	conn                         *peer
+	seen, received, disconnected time.Time
+	seq                          uint64
+	control                      input
+	left                         bool
 }
 
 type room struct {
@@ -103,6 +104,13 @@ func cleanName(s string) string {
 }
 
 func (l *lobby) enter(c command, p *peer) (*room, *seat, error) {
+	// Reject invalid aliases before allocating a room. No accounts or fallback identities.
+	name := strings.TrimSpace(c.Name)
+	if c.Op == "create" || c.Op == "join" {
+		if name == "" || cleanName(name) != name {
+			return nil, nil, errors.New("닉네임은 한글, 영문, 숫자, 공백, 밑줄로 8자 이내로 입력해 주세요.")
+		}
+	}
 	now := time.Now()
 	l.Lock()
 	code := strings.ToUpper(strings.TrimSpace(c.Code))
@@ -136,7 +144,7 @@ func (l *lobby) enter(c command, p *peer) (*room, *seat, error) {
 	switch c.Op {
 	case "resume":
 		for _, old := range r.seats {
-			if !old.left && old.token == c.Token {
+			if !old.left && !old.expired(now) && c.Token != "" && old.token == c.Token {
 				s = old
 				break
 			}
@@ -156,10 +164,6 @@ func (l *lobby) enter(c command, p *peer) (*room, *seat, error) {
 		}
 		if c.ID < 0 || c.ID > 2 {
 			c.ID = 0
-		}
-		name := cleanName(c.Name)
-		if name == "" {
-			name = rules.Names[c.ID]
 		}
 		base := []rune(name)
 		used := map[string]bool{}
@@ -185,6 +189,7 @@ func (l *lobby) enter(c command, p *peer) (*room, *seat, error) {
 		return nil, nil, errors.New("참가 요청을 확인하세요.")
 	}
 	s.conn = p
+	s.disconnected = time.Time{}
 	s.seen = now
 	if c.Op == "create" {
 		go l.run(r)
@@ -287,9 +292,15 @@ func (r *room) detach(s *seat, p *peer, left bool) {
 		return
 	}
 	s.conn = nil
+	s.disconnected = time.Now()
 	if left {
-		s.left = true
-		r.prune(time.Now())
+		for i, seat := range r.seats {
+			if s == seat {
+				r.forget(i, s)
+				break
+			}
+		}
+		r.prune(s.disconnected)
 	}
 }
 
@@ -330,27 +341,48 @@ func (r *room) advance(now time.Time) {
 	}
 }
 
+func (s *seat) expired(now time.Time) bool {
+	return !s.disconnected.IsZero() && now.Sub(s.disconnected) >= reconnectGrace
+}
+
+// A race keeps its slot indexes, not the departing pilot's identity.
+func (r *room) forget(i int, s *seat) {
+	if s.conn != nil {
+		s.conn.cancel()
+		s.conn = nil
+	}
+	s.left = true
+	s.token = ""
+	s.Name = ""
+	s.control = input{}
+	if r.game != nil {
+		s.Name = "AI " + string(rune('1'+i))
+		r.game.Crew[i].Name = s.Name
+	}
+}
+
 func (r *room) prune(now time.Time) {
 	if r.game == nil {
 		live := r.seats[:0]
-		for _, s := range r.seats {
-			if s.left || now.Sub(s.seen) >= 45*time.Second {
-				if s.conn != nil {
-					s.conn.cancel()
-					s.conn = nil
-				}
+		for i, s := range r.seats {
+			if s.left || s.expired(now) || now.Sub(s.seen) >= 45*time.Second {
+				r.forget(i, s)
 			} else {
 				live = append(live, s)
 			}
 		}
 		if len(live) != len(r.seats) {
+			clear(r.seats[len(live):])
 			r.seats = live
 			r.publish()
 		}
 		r.closed = len(live) == 0 || now.Sub(r.born) >= 30*time.Minute
 	} else {
 		allLeft := true
-		for _, s := range r.seats {
+		for i, s := range r.seats {
+			if !s.left && s.expired(now) {
+				r.forget(i, s)
+			}
 			if !s.left {
 				allLeft = false
 			}
@@ -372,10 +404,8 @@ func (l *lobby) run(r *room) {
 		r.prune(now)
 		if r.closed || l.ctx.Err() != nil {
 			r.closed = true
-			for _, s := range r.seats {
-				if s.conn != nil {
-					s.conn.cancel()
-				}
+			for i, s := range r.seats {
+				r.forget(i, s)
 			}
 			r.Unlock()
 			l.Lock()

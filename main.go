@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -54,7 +55,8 @@ func main() {
 		port = "8080"
 	}
 	addr := net.JoinHostPort(host, port)
-	srv := &http.Server{Addr: addr, Handler: mux(ctx), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
+	// net/http diagnostics can contain client addresses. Keep only lifecycle logs.
+	srv := &http.Server{Addr: addr, Handler: mux(ctx), ErrorLog: log.New(io.Discard, "", 0), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 45 * time.Second, MaxHeaderBytes: 16384}
 	done := make(chan struct{})
 	go func() {
 		<-ctx.Done()

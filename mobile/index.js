@@ -19,7 +19,7 @@ function CloudDash(){
  return h(View,{style:styles.page},
   h(StatusBar,{hidden:true}),
   failed?h(Pressable,{accessibilityRole:'button',style:styles.retry,onPress:()=>fail(false)},h(Text,null,'게임 다시 열기')):
-  h(WebView,{ref:view,source,style:styles.page,javaScriptEnabled:true,domStorageEnabled:true,
+  h(WebView,{ref:view,source,style:styles.page,javaScriptEnabled:true,domStorageEnabled:false,cacheEnabled:false,
     originWhitelist:['*'],scrollEnabled:false,bounces:false,allowsInlineMediaPlayback:true,
     onShouldStartLoadWithRequest:q=>q.url==='about:blank'||q.url.startsWith('data:text/html')||!!endpoint&&(q.url===endpoint||q.url===endpoint+'/'),
     onError:()=>fail(true),onRenderProcessGone:()=>fail(true),onContentProcessDidTerminate:()=>fail(true),

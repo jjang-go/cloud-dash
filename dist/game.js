@@ -3,13 +3,68 @@ const fmt=t=>[Math.floor(t/60),Math.floor(t%60),Math.floor((t*100)%100)].map(n=>
 let id=0,state='menu',previousState,turn=0,sound=true,context,engine,gain,best=0,clock=0,lastFrame=0,keys={},stickX=0,stickY=0,stickId,holding=false;
 let player,foes,countdown,raceTime,ringIndex,rank,boosting,noteTime,particles=[],boostFlash=0;
 const fx=$('fx').getContext('2d'),dot=$('dots').children;
-function bestTime(){$('best').textContent=best?fmt(best):'--:--.--'}
+// Session data lives only in this document. Never put aliases in a URL.
+let guestName='';
+const bestByMap=new Map();
+function fitGuest(){
+ const viewport=window.visualViewport;
+ const short=viewport&&viewport.height<innerHeight*.78;
+ $('menu').classList.toggle('keyboard',!!short);
+ if(short){
+  $('menu').style.setProperty('--visible-height',viewport.height+'px');
+  $('menu').style.setProperty('--visible-top',viewport.offsetTop+'px')
+ }
+}
+window.visualViewport?.addEventListener('resize',fitGuest);
+window.visualViewport?.addEventListener('scroll',fitGuest);
+function editGuest(){
+ if(state!=='menu')return;
+ state='guest';
+ $('nickname').value=guestName;
+ $('cancelAlias').hidden=!guestName;
+ $('enterLabel').textContent=guestName?'변경하기':'시작하기';
+ updateAliasHint();fitGuest();layout();
+ $('nickname').focus({preventScroll:true})
+}
+function updateAliasHint(){
+ $('aliasCount').textContent=$('nickname').value.length+'/8';
+ $('aliasError').hidden=true;
+ $('nickname').setAttribute('aria-invalid','false')
+}
+function submitGuest(e){
+ e.preventDefault();
+ if(state!=='guest'||composing)return;
+ const name=$('nickname').value.normalize('NFC').trim();
+ if(!/^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9_ ]{1,8}$/.test(name)){
+  $('aliasError').textContent=name?'한글, 영문, 숫자, 공백, 밑줄로 8자 이내로 입력해 주세요.':'닉네임을 입력해 주세요.';
+  $('aliasError').hidden=false;
+  $('nickname').setAttribute('aria-invalid','true');
+  $('nickname').focus();return
+ }
+ if(guestName!==name){bestByMap.clear();best=0}
+ guestName=name;leaveGuest()
+}
+function leaveGuest(){
+ if(!guestName)return;
+ $('nickname').value='';
+ $('aliasLabel').textContent=guestName;
+ $('editAlias').setAttribute('aria-label',guestName+' 닉네임 변경');
+ state='menu';layout()
+}
+let composing=false;
+$('nickname').oncompositionstart=()=>{composing=true};
+$('nickname').oncompositionend=()=>{composing=false;updateAliasHint()};
+$('nickname').oninput=updateAliasHint;
+$('guestForm').onsubmit=submitGuest;
+$('editAlias').onclick=editGuest;
+$('cancelAlias').onclick=leaveGuest;
+
 function chooseMap(dir){
  if(state!=='menu')return;
  setCourse((mapId+dir+routes.length)%routes.length);
  courseMap();paintSky();weather();
- best=0;try{best=Number(localStorage.getItem('cloudDashV3-'+mapId))||0}catch{}
- bestTime();if(dir){initSound();beep(348,.19,741)}
+ best=bestByMap.get(mapId)||0;
+ if(dir){initSound();beep(348,.19,741)}
 }
 function initSound(){
  try{
@@ -44,12 +99,17 @@ function clearInputs(){
 }
 let crew=[],game,localSim,teams=false,seat=0,network=null,fireId=0,fast=1,focus=null,watching=false;
 const teamLabel=r=>r.team===0?'파랑':r.team===1?'빨강':'';
-const isHome=()=>['menu','book','help','room'].includes(state);
+const isHome=()=>['guest','menu','book','help','room'].includes(state);
 const active=()=>['ready','race','watch'].includes(state);
 function layout(){
  let main=isHome();
  $('menu').hidden=!main;
- for(let el of ['record','help','fullScreen','readBook'])$(el).hidden=!main;
+ const entering=state==='guest';
+ $('menu').classList.toggle('entering',entering);
+ $('guestForm').hidden=!entering;
+ $('toolbar').hidden=entering;
+ $('editAlias').hidden=state!=='menu';
+ for(let el of ['help','fullScreen','readBook'])$(el).hidden=!main;
  $('hud').hidden=main||state==='finish'||watching;
  $('watch').hidden=!watching||main||state==='finish';
  $('pause').hidden=main||state==='finish';
@@ -71,9 +131,9 @@ function begin(){
  $('netStatus').hidden=true
 }
 function startRace(){
- if(state!=='menu'&&state!=='finish')return;
+ if(!guestName||(state!=='menu'&&state!=='finish'))return;
  begin();seat=0;
- localSim=CloudRace.create({map:mapId,teams,slots:[{id,name:names[id]}]});
+ localSim=CloudRace.create({map:mapId,teams,slots:[{id,name:guestName}]});
  applyGame(localSim.state,true)
 }
 function control(){
@@ -90,6 +150,9 @@ function pause(){
 }
 function home(){
  disconnect();state='menu';localSim=null;watching=false;game=null;player=null;
+ crew=[];foes=[];focus=null;tags=[];
+ for(const key of ['result','watchList','watchPilot','seats','code'])$(key).textContent='';
+ $('invite').value='';
  clearInputs();layout();turn=.49;boosting=false;particles=[];$('netStatus').hidden=true
 }
 function accept(){
@@ -103,14 +166,14 @@ function endRace(){
  state='finish';watching=false;clearInputs();boosting=false;
  const {rows,scores,winner}=game.results,index=rows.findIndex(a=>a.slot===seat),mine=rows[index],win=game.teams?winner===player.team:index===0;
  let record=!best||player.time<best;
- if(record){best=player.time;bestTime();try{localStorage.setItem('cloudDashV3-'+mapId,best)}catch{}}
+ if(record){best=player.time;bestByMap.set(mapId,best)}
  $('heading').textContent=game.teams?(winner?'빨강 팀':'파랑 팀')+' 우승!':win?'종합 우승!':'종합 '+(index+1)+'위';
  const total=game.teams?'<section class="teamTotals"><b>파랑 '+scores[0]+'</b><b>빨강 '+scores[1]+'</b></section>':'';
  $('result').innerHTML=total+'<p class="summary">'+route.name+' · 나의 도착 '+mine.place+'위 · 종합 '+(index+1)+'위 · '+mine.total+'점</p>'+
  '<section class="scores"><table><thead><tr><th>순위</th><th>조종사</th><th>도착</th><th>링</th><th>중앙</th><th>연속</th><th>기술</th><th>총점</th></tr></thead><tbody>'+
  rows.map((a,i)=>{
   const r=crew[a.slot];return '<tr class="'+(a.slot===seat?'mine':'')+'"><td>'+(i+1)+'</td><th><b class="team'+r.team+'">'+teamLabel(r)+'</b> '+safeName(r.name)+(a.slot===seat?' (나)':'')+'<small>'+fmt(r.time)+'</small></th><td>'+a.arrival+'<small>'+a.place+'위</small></td><td>'+a.rings+'<small>'+r.hits+'개</small></td><td>'+a.precision+'</td><td>'+a.streak+'</td><td>'+a.tactics+'</td><td><strong>'+a.total+'</strong></td></tr>'
- }).join('')+'</tbody></table></section><p>링 '+player.hits+' / 48 · 중앙 '+player.center+'회 · 아이템 '+player.uses+'회 사용</p><p>'+ (record?'내 최고 기록 갱신! ':'내 최고 기록 ')+fmt(best)+'</p><small>동점이면 통과한 링 수, 그다음 도착 순위로 결정해요.</small>';
+ }).join('')+'</tbody></table></section><p>링 '+player.hits+' / 48 · 중앙 '+player.center+'회 · 아이템 '+player.uses+'회 사용</p><p>'+ (record?'이번 방문 최고 기록 갱신! ':'이번 방문 최고 기록 ')+fmt(best)+'</p><small>동점이면 통과한 링 수, 그다음 도착 순위로 결정해요.</small>';
  $('ok').textContent=network?'메인으로':'다시 도전';layout();if(network)$('back').hidden=true;
  beep(500,.55,win?1210:720,.13)
 }
@@ -286,6 +349,10 @@ $('fullScreen').onclick=async()=>{
 $('pause').onclick=pause;$('ok').onclick=accept;$('back').onclick=home;
 addEventListener('keydown',e=>{
  let code=e.code;
+ if(state==='guest'){
+  if(code==='Escape'&&!e.isComposing&&!composing)leaveGuest();
+  return
+ }
  if(state==='room'){
   if(code==='Escape')home();
   return
@@ -320,4 +387,14 @@ joystick.onpointermove=steer;
 joystick.onlostpointercapture=e=>{if(e.pointerId===stickId){stickX=stickY=0;stickId=undefined;joystick.firstElementChild.style.transform=''}};
 boost.onpointerdown=e=>{holding=true;boost.setPointerCapture(e.pointerId)};
 boost.onlostpointercapture=()=>holding=false;
-buildGuide();resize();chooseMap(0);choose(0);layout();requestAnimationFrame(update);
+// Clear the session even when a browser parks this page in its back/forward cache.
+addEventListener('pagehide',()=>{
+ home();guestName='';best=0;bestByMap.clear();composing=false;
+ $('aliasLabel').textContent='';$('editAlias').setAttribute('aria-label','닉네임 변경');
+ state='guest';$('nickname').value='';$('cancelAlias').hidden=true;layout()
+});
+addEventListener('pageshow',e=>{
+ if(e.persisted){state='menu';editGuest()}
+ else if(state==='guest'&&!guestName){$('nickname').value='';updateAliasHint()}
+});
+buildGuide();resize();chooseMap(0);choose(0);editGuest();requestAnimationFrame(update);

@@ -4,6 +4,7 @@ function mode(v){
 }
 $('solo').onclick=()=>mode(false);$('pairs').onclick=()=>mode(true);
 $('multi').onclick=()=>{
+ if(!guestName||state!=='menu')return;
  state='room';$('heading').textContent='친구와 비행';$('joinForm').hidden=false;$('waiting').hidden=true;
  $('roomError').textContent='';$('roomMode').textContent=route.name+' · '+(teams?'2대2 팀전':'4인 개인전');
  const online=!!gameSocketURL();
@@ -35,7 +36,7 @@ function disconnect(){
  const n=network;network=null;
  if(!n)return;
  clearInterval(n.timer);clearInterval(n.heartbeat);clearTimeout(n.retry);clearTimeout(n.expiry);
- transmit(n,{op:'leave'});n.ws?.close()
+ transmit(n,{op:'leave'});n.ws?.close();n.request=null;n.token=null;n.code=null
 }
 function failedRoom(message){
  home();$('multi').onclick();$('roomError').textContent=message
@@ -43,12 +44,12 @@ function failedRoom(message){
 function enterRoom(op){
  if(network||state!=='room')return;
  const url=gameSocketURL();if(!url)return;
- const code=$('invite').value.trim().toUpperCase();
- if(op==='join'&&!/^[A-Z2-9]{6}$/.test(code)){
+ const code=op==='join'?$('invite').value.trim().toUpperCase():'';
+ if(op==='join'&&!/^[A-HJ-NP-Z2-9]{6}$/.test(code)){
   $('roomError').textContent='초대 코드 여섯 자리를 확인해 주세요.';return
  }
  initSound();$('roomError').textContent='연결 중…';
- const n=network={url,request:{op,map:mapId,teams,id,name:$('nickname').value,code},
+ const n=network={url,request:{op,map:mapId,teams,id,name:guestName,code},
   last:performance.now(),seq:0,pending:[],attempt:0,tick:-1};
  openSocket(n)
 }
@@ -72,7 +73,7 @@ function openSocket(n){
   if(a.op==='reject')return failedRoom(a.error);
   if(a.op==='welcome'){
    clearTimeout(deadline);clearTimeout(n.expiry);n.pending=[];
-   n.token=a.token;n.code=a.code;n.key=a.key;n.ready=true;n.attempt=0;n.lost=0;
+   n.request=null;n.token=a.token;n.code=a.code;n.key=a.key;n.ready=true;n.attempt=0;n.lost=0;
    $('netStatus').hidden=true;$('roomError').textContent='';
    n.heartbeat=setInterval(()=>{
     if(performance.now()-n.last>6000)abort();
@@ -117,8 +118,8 @@ function applyFrame(n,a){
  if(g.tick<=n.tick)return;
  const first=!n.started;
  if(first){
-  n.started=true;begin();seat=a.me;setCourse(a.map);mode(a.teams);courseMap();paintSky();weather();
-  best=0;try{best=Number(localStorage.getItem('cloudDashV3-'+mapId))||0}catch{}bestTime();
+  n.started=true;begin();$('seats').textContent='';$('code').textContent='';$('invite').value='';seat=a.me;setCourse(a.map);mode(a.teams);courseMap();paintSky();weather();
+  best=bestByMap.get(mapId)||0;
   sendInput(n)
  }
  const now=performance.now();
@@ -130,7 +131,7 @@ function applyFrame(n,a){
  n.tick=g.tick;n.received=now;
  n.pending=n.pending.filter(v=>v.seq>a.ack[seat]);
  applyGame(g,first);
- if(g.results){clearInterval(n.timer);clearInterval(n.heartbeat);transmit(n,{op:'leave'});n.ws.close()}
+ if(g.results){clearInterval(n.timer);clearInterval(n.heartbeat);transmit(n,{op:'leave'});n.ws.close();n.token=null;n.code=null}
 }
 // Predict only the rendering coordinates. Rings, items and results use the
 // authoritative snapshot. Bound extrapolation so a stalled link cannot fly on.

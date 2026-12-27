@@ -1,0 +1,20 @@
+name: cloud-dash
+services:
+  game:
+    build: .
+    image: cloud-dash:3.2.0
+    restart: unless-stopped
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${GAME_PORT:-8080}:8080"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      GAME_ORIGINS: "${GAME_ORIGINS:-}"
+      ALLOW_NULL_ORIGIN: "${ALLOW_NULL_ORIGIN:-0}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: none
+    stop_grace_period: 10s
