@@ -1,9 +1,16 @@
-FROM node:24-alpine
-WORKDIR /app
-COPY --chown=node:node dist/ ./dist/
-COPY --chown=node:node server/ ./server/
+FROM golang:1.26-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+COPY server/ ./server/
+COPY dist/ ./dist/
+COPY main.go ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /cloud-dash .
+
+FROM alpine:3.23
+COPY --from=build /cloud-dash /cloud-dash
 ENV HOST=0.0.0.0 PORT=8080
-USER node
+USER 65532:65532
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s CMD node -e "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node","server/index.js"]
+HEALTHCHECK --interval=15s --timeout=3s --retries=3 CMD wget -qO- "http://127.0.0.1:${PORT}/health" || exit 1
+ENTRYPOINT ["/cloud-dash"]

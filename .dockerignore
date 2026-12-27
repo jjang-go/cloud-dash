@@ -3,3 +3,6 @@
 !server/**
 !dist/
 !dist/**
+!go.mod
+!go.sum
+!main.go

@@ -369,11 +369,10 @@ header{position:fixed;top:max(3.4vh,env(safe-area-inset-top));left:3%;right:3%;d
 </section>
 <section id="room" hidden><p id="roomMode"></p>
 <div id="joinForm">
-<label>서버 주소<input id="endpoint" type="url" placeholder="https://… 또는 http://localhost:8080" autocapitalize="none" autocomplete="off"></label>
 <label>조종사 이름<input id="nickname" maxlength="8" placeholder="비워 두면 캐릭터 이름"></label>
 <button id="create" class="primary">방 만들기</button>
 <label>초대 코드<input id="invite" placeholder="친구의 여섯 자리 코드" maxlength="6" autocapitalize="characters"></label>
-<button id="join">코드로 참가</button><p>게임 서버를 실행한 뒤 같은 주소로 접속해 주세요. 서버 없이도 메인 화면에서 AI와 경기할 수 있어요.</p></div>
+<button id="join">코드로 참가</button><p>방을 만들면 친구에게 공유할 여섯 자리 초대 코드가 생겨요.</p></div>
 <div id="waiting" hidden>초대 코드 <strong id="code"></strong><ol id="seats"></ol><button id="switchTeam" hidden>팀 변경</button><p id="waitText"></p><button class="primary" id="launch">함께 출발</button></div><p id="roomError" role="status"></p></section>
 <div id="result" hidden></div>
 <button class="primary" id="ok"></button><button id="back" hidden>처음으로</button>
@@ -1358,7 +1357,7 @@ function choose(dir){
 function clearInputs(){
  keys={};holding=false;stickId=undefined;stickX=stickY=0;$('stick').firstElementChild.style.transform=''
 }
-let crew=[],game,localSim,teams=false,seat=0,network=null,seq=0,fireId=0,fast=1,focus=null,watching=false;
+let crew=[],game,localSim,teams=false,seat=0,network=null,fireId=0,fast=1,focus=null,watching=false;
 const teamLabel=r=>r.team===0?'파랑':r.team===1?'빨강':'';
 const isHome=()=>['menu','book','help','room'].includes(state);
 const active=()=>['ready','race','watch'].includes(state);
@@ -1397,7 +1396,7 @@ function control(){
  y:Number(!!(keys.ArrowUp||keys.KeyW))-Number(!!(keys.ArrowDown||keys.KeyS))+stickY,
  boost:!!(keys.Space||holding),fire:fireId}
 }
-function useItem(){if(state==='race'&&player.item)fireId++}
+function useItem(){if(state==='race'&&player.item){fireId++;if(network)sendInput(network)}}
 function pause(){
  if(!active())return;
  previousState=state;state='pause';clearInputs();
@@ -1575,7 +1574,7 @@ function update(time){
  if(active()){
   if(network){
    tick(dt);
-   for(const r of crew)if(r.display)for(const [j,v] of [r.x,r.y,r.z].entries())r.display[j]+=(v-r.display[j])*(1-Math.exp(-29*dt))
+   smoothFlight(network,dt)
   }else{
    let n=Math.max(1,Math.ceil(elapsed*90));for(let i=0;i<n;i++)tick(elapsed/n)
   }
@@ -1648,50 +1647,152 @@ $('solo').onclick=()=>mode(false);$('pairs').onclick=()=>mode(true);
 $('multi').onclick=()=>{
  state='room';$('heading').textContent='친구와 비행';$('joinForm').hidden=false;$('waiting').hidden=true;
  $('roomError').textContent='';$('roomMode').textContent=route.name+' · '+(teams?'2대2 팀전':'4인 개인전');
- if(!$('endpoint').value)$('endpoint').value=window.CLOUD_SERVER||(/^https?:$/.test(location.protocol)?location.origin:'');
+ const online=!!gameSocketURL();
+ $('joinForm').hidden=!online;
+ if(!online)$('roomError').textContent='지금은 오프라인 모드예요. 메인 화면에서 AI와 비행할 수 있어요.';
  layout()
 };
-async function callServer(base,payload){
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4500);
+function gameSocketURL(){
  try{
-  const res=await fetch(base+'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:controller.signal,credentials:'omit'});
-  const data=await res.json();
-  if(data.error)throw Object.assign(Error(data.error),{application:true});
-  if(!res.ok)throw Error('연결 오류');
-  if(!data.left){
-   const numeric=Number.isFinite;
-   if(!Number.isInteger(data.map)||!Number.isInteger(data.me)||!routes[data.map]||!Array.isArray(data.seats)||data.seats.length>4||!data.seats[data.me])throw Error('방 데이터 오류');
-   const g=data.game;
-   if(g&&(!Array.isArray(g.crew)||g.crew.length!==4||g.crew.some((p,i)=>p.slot!==i||!Number.isInteger(p.id)||p.id<0||p.id>4||![p.team,p.next,p.x,p.y,p.z,p.hits,p.time,p.place,p.uses,p.rank].every(numeric))))throw Error('기체 데이터 오류');
-   if(g?.results){
-    if(g.crew.some(p=>![p.center,p.chains,p.actions].every(numeric)||!p.place))throw Error('결과 오류');
-    g.results=CloudRace.podium(g.crew,g.teams)
-   }
-  }
-  return data
- }finally{clearTimeout(timeout)}
+  const u=new URL(window.CLOUD_SERVER||location.origin);
+  if(!['http:','https:'].includes(u.protocol)||u.username||u.password)return '';
+  if(location.protocol==='https:'&&u.protocol!=='https:')return '';
+  return (u.protocol==='https:'?'wss://':'ws://')+u.host+'/ws'
+ }catch{return ''}
+}
+function transmit(n,data){
+ if(!n?.ready||n.ws.readyState!==1||n.ws.bufferedAmount>4096)return false;
+ n.ws.send(JSON.stringify(data));return true
+}
+function sendInput(n){
+ if(!n.started||state==='finish')return;
+ const cmd={op:'input',seq:++n.seq,...control()};
+ if(transmit(n,cmd)){
+  n.pending.push({seq:cmd.seq,at:performance.now()});
+  if(n.pending.length>32)n.pending.shift()
+ }
 }
 function disconnect(){
  const n=network;network=null;
- if(n){clearTimeout(n.timeout);callServer(n.base,{op:'leave',code:n.code,token:n.token}).catch(()=>{})}
+ if(!n)return;
+ clearInterval(n.timer);clearInterval(n.heartbeat);clearTimeout(n.retry);clearTimeout(n.expiry);
+ transmit(n,{op:'leave'});n.ws?.close()
 }
-let joining=false;
-async function enterRoom(op){
- if(joining||network)return;
- $('roomError').textContent='';
- let base;
- try{
-  const u=new URL($('endpoint').value.trim());if(!/^https?:$/.test(u.protocol)||u.username||u.password)throw Error();
-  base=u.origin
- }catch{$('roomError').textContent='서버 주소를 입력해 주세요.';return}
- joining=true;initSound();$('roomError').textContent='연결 중…';
- try{
-  const a=await callServer(base,{op,map:mapId,teams,id,name:$('nickname').value,code:$('invite').value.trim().toUpperCase()});
-  if(state!=='room'){callServer(base,{op:'leave',code:a.code,token:a.token}).catch(()=>{});return}
-  seq=0;network={base,code:a.code,token:a.token,last:performance.now(),launch:false,started:false};
-  $('roomError').textContent='';syncRoom(network,a)
- }catch(e){$('roomError').textContent=e.application?e.message:'서버 연결 실패 · 주소와 실행 상태를 확인하세요.'}
- finally{joining=false}
+function failedRoom(message){
+ home();$('multi').onclick();$('roomError').textContent=message
+}
+function enterRoom(op){
+ if(network||state!=='room')return;
+ const url=gameSocketURL();if(!url)return;
+ const code=$('invite').value.trim().toUpperCase();
+ if(op==='join'&&!/^[A-Z2-9]{6}$/.test(code)){
+  $('roomError').textContent='초대 코드 여섯 자리를 확인해 주세요.';return
+ }
+ initSound();$('roomError').textContent='연결 중…';
+ const n=network={url,request:{op,map:mapId,teams,id,name:$('nickname').value,code},
+  last:performance.now(),seq:0,pending:[],attempt:0,tick:-1};
+ openSocket(n)
+}
+function openSocket(n){
+ if(n!==network)return;
+ let ws;
+ try{ws=n.ws=new WebSocket(n.url)}catch{return failedRoom('온라인 연결을 시작할 수 없어요.')}
+ const current=()=>network===n&&n.ws===ws;
+ // A half-open socket can take much longer to close than the recovery window.
+ const abort=()=>{if(current()){lost();ws.close()}};
+ const deadline=setTimeout(abort,4500);
+ ws.onopen=()=>{
+  if(!current())return ws.close();
+  ws.send(JSON.stringify(n.token?{op:'resume',code:n.code,token:n.token}:n.request))
+ };
+ ws.onmessage=e=>{
+  if(!current())return;
+  let a;
+  try{a=JSON.parse(e.data)}catch{return ws.close()}
+  n.last=performance.now();
+  if(a.op==='reject')return failedRoom(a.error);
+  if(a.op==='welcome'){
+   clearTimeout(deadline);clearTimeout(n.expiry);n.pending=[];
+   n.token=a.token;n.code=a.code;n.key=a.key;n.ready=true;n.attempt=0;n.lost=0;
+   $('netStatus').hidden=true;$('roomError').textContent='';
+   n.heartbeat=setInterval(()=>{
+    if(performance.now()-n.last>6000)abort();
+    else transmit(n,{op:'ping'})
+   },2000);
+   n.timer=setInterval(()=>sendInput(n),1000/30);
+   sendInput(n);return
+  }
+  if(a.op==='pong')return;
+  if(a.op==='error'){$('roomError').textContent=a.error;return}
+  if(!n.ready||!Array.isArray(a.seats))return;
+  a.me=a.seats.findIndex(p=>p.key===n.key);
+  if(a.me<0)return ws.close();
+  if(!a.game){$('roomError').textContent='';renderRoom(a);return}
+  applyFrame(n,a)
+ };
+ ws.onclose=lost;
+ function lost(){
+  clearTimeout(deadline);
+  if(!current())return;
+  n.ws=null;n.ready=false;clearInterval(n.timer);clearInterval(n.heartbeat);
+  if(state==='finish')return;
+  if(!n.token)return failedRoom('지금은 연결할 수 없어요. 잠시 후 다시 시도해 주세요.');
+  if(!n.lost){
+   n.lost=performance.now();
+   n.expiry=setTimeout(()=>{
+    if(network===n&&!n.ready)failedRoom('연결이 끊어졌어요. 다시 참가해 주세요.')
+   },15000)
+  }
+  const remaining=15000-(performance.now()-n.lost);
+  if(remaining<=0)return failedRoom('연결이 끊어졌어요. 다시 참가해 주세요.');
+  $('netStatus').hidden=false;
+  n.retry=setTimeout(()=>{
+   if(n!==network)return;
+   if(performance.now()-n.lost>=15000)return failedRoom('연결이 끊어졌어요. 다시 참가해 주세요.');
+   openSocket(n)
+  },Math.min(remaining,250*2**Math.min(n.attempt++,3)))
+ }
+}
+function applyFrame(n,a){
+ const g=a.game;
+ if(g.tick<=n.tick)return;
+ const first=!n.started;
+ if(first){
+  n.started=true;begin();seat=a.me;setCourse(a.map);mode(a.teams);courseMap();paintSky();weather();
+  best=0;try{best=Number(localStorage.getItem('cloudDashV3-'+mapId))||0}catch{}bestTime();
+  sendInput(n)
+ }
+ const now=performance.now();
+ const old=game?.crew;
+ const snap=!old||g.tick-n.tick>12;
+ for(const r of g.crew){
+  r.display=snap?[r.x,r.y,r.z]:old[r.slot].display;
+ }
+ n.tick=g.tick;n.received=now;
+ n.pending=n.pending.filter(v=>v.seq>a.ack[seat]);
+ applyGame(g,first);
+ if(g.results){clearInterval(n.timer);clearInterval(n.heartbeat);transmit(n,{op:'leave'});n.ws.close()}
+}
+// Predict only the rendering coordinates. Rings, items and results use the
+// authoritative snapshot. Bound extrapolation so a stalled link cannot fly on.
+function smoothFlight(n,dt){
+ const now=performance.now();
+ const age=Math.min(.1,(now-n.received)/1000);
+ const lead=Math.min(.1,Math.max(age,n.pending.length?(now-n.pending[0].at)/1000:0));
+ const cmd=control();
+ for(const r of crew){
+  const own=r===player&&!r.place&&!countdown;
+  const t=own?lead:age;
+  const d=r.display;
+  const target=[r.x+r.dx*t,r.y+r.dy*t,Math.min(finish,r.z+r.v*t)];
+  if(own){
+   const k=t-(1-Math.exp(-9*t))/9,scale=r.frost?.65:1;
+   target[0]=clamp(target[0]+(18*clamp(cmd.x,-1,1)*scale-r.dx)*k,-16,16);
+   target[1]=clamp(target[1]+(15*clamp(cmd.y,-1,1)*scale-r.dy)*k,-11,11)
+  }
+  const blend=1-Math.exp(-(own?45:29)*dt);
+  for(let j=0;j<3;j++)d[j]+=(target[j]-d[j])*blend
+ }
 }
 function renderRoom(a){
  seat=a.me;$('joinForm').hidden=true;$('waiting').hidden=false;$('code').textContent=a.code;
@@ -1709,42 +1810,8 @@ function renderRoom(a){
  $('launch').hidden=seat!==0;$('launch').disabled=a.seats.length<2;
  $('waitText').textContent=seat?'방장이 출발하면 함께 시작해요.':'두 명부터 출발 가능해요. 빈자리는 AI가 맡아요.'
 }
-async function syncRoom(n,a){
- if(network!==n)return;
- try{
-  if(!a){
-   let action=n.launch?'start':n.swap?'team':'sync';n.launch=n.swap=false;
-   a=await callServer(n.base,{op:action,code:n.code,token:n.token,seq:++seq,...control()})
-  }
-  if(network!==n)return;
-  n.last=performance.now();$('netStatus').hidden=true;$('roomError').textContent='';
-  if(!a.game)renderRoom(a);
-  else{
-   const first=!n.started;
-   if(first){
-    n.started=true;begin();seat=a.me;setCourse(a.map);mode(a.teams);courseMap();paintSky();weather();
-    best=0;try{best=Number(localStorage.getItem('cloudDashV3-'+mapId))||0}catch{}bestTime()
-   }
-   const old=game?.crew;
-   if(old)for(let r of a.game.crew){
-    const b=old[r.slot];r.display=b.display||[b.x,b.y,b.z]
-   }
-   applyGame(a.game,first)
-  }
- }catch(e){
-  if(network!==n)return;
-  if(e.application&&!n.started&&/자리|두 명|친구 한 명|방장/.test(e.message)){
-   $('roomError').textContent=e.message;n.timeout=setTimeout(()=>syncRoom(n),1700);return
-  }
-  if(e.application||performance.now()-n.last>15000){
-   home();$('multi').click();$('roomError').textContent=e.application?e.message:'연결이 끊어졌어요. 새 방을 만들어 주세요.';return
-  }
-  $('netStatus').hidden=false
- }
- if(network===n&&state!=='finish')n.timeout=setTimeout(()=>syncRoom(n),n.started?40:430)
-}
-$('switchTeam').onclick=()=>{if(network)network.swap=true};
-$('launch').onclick=()=>{if(network)network.launch=true};
+$('switchTeam').onclick=()=>transmit(network,{op:'team'});
+$('launch').onclick=()=>transmit(network,{op:'start'});
 $('create').onclick=()=>enterRoom('create');$('join').onclick=()=>enterRoom('join');
 mode(false);
 

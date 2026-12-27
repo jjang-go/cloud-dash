@@ -24,52 +24,81 @@ test('standalone browser scripts render the lobby, spectator view, results and r
  accept();assert.equal(state,'ready');assert.equal(game.elapsed,0);home();assert.equal(state,'menu');
  `,runtime())
 });
-module.exports={runtime};
-
-test('two front ends using the in-process API can choose one team and receive matching results',async()=>{
- const {createLobby}=require('../server/rooms'),{handler}=require('../server/index'),{Readable}=require('node:stream');
- let now=0;const lobby=createLobby(()=>now),api=handler(lobby);
- async function fetch(url,init){
-  const request=Readable.from([Buffer.from(init.body)]);request.url='/api';request.method='POST';
-  const res={setHeader(){},writeHead(status){this.ok=status===200},end(bytes){this.json=async()=>JSON.parse(bytes)}};
-  await api(request,res);return res
+function online(origin,configured){
+ const ctx=runtime(),sockets=[],timeouts=new Map(),intervals=new Map();
+ let timer=0;
+ class Socket{
+  constructor(url){this.url=url;this.sent=[];this.bufferedAmount=0;sockets.push(this)}
+  open(){this.readyState=1;this.onopen()}
+  send(msg){this.sent.push(JSON.parse(msg))}
+  receive(data){this.onmessage({data:JSON.stringify(data)})}
+  close(){this.readyState=3;this.onclose()}
  }
- const sims=[runtime(),runtime()];
- async function run(i,source){return vm.runInContext(source,sims[i])}
- for(const ctx of sims){
-  Object.assign(ctx,{fetch,AbortController,URL,location:{protocol:'http:',origin:'http://game.test'},setTimeout:()=>0,clearTimeout:()=>{}});
-  vm.runInContext("mode(true);$('multi').click=()=> $('multi').onclick();$('multi').click();$('invite').value='';$('nickname').value='비행사';",ctx)
+ Object.assign(ctx,{URL,location:{origin,protocol:origin.split(':')[0]+':'},WebSocket:Socket,
+  setTimeout:(f,ms)=>{timeouts.set(++timer,{f,ms});return timer},clearTimeout:t=>timeouts.delete(t),
+  setInterval:(f,ms)=>{intervals.set(++timer,{f,ms});return timer},clearInterval:t=>intervals.delete(t)});
+ ctx.window.CLOUD_SERVER=configured;
+ const run=s=>vm.runInContext(s,ctx);
+ run("$('nickname').value='비행사';$('invite').value='';$('multi').onclick()");
+ return {run,sockets,timeouts,intervals}
+}
+test('no address entry, automatic endpoint for web, app and offline builds',()=>{
+ assert.doesNotMatch(html,/id="endpoint"|서버 주소|게임 서버를 실행/);
+ for(const [origin,configured,expected] of [
+  ['https://game.test',undefined,'wss://game.test/ws'],
+  ['http://localhost:8080',undefined,'ws://localhost:8080/ws'],
+  ['null','https://app.test','wss://app.test/ws'],
+  ['https://game.test','http://insecure.test',''],
+  ['null',undefined,'']
+ ]){
+  const {run}=online(origin,configured);
+  assert.equal(run('gameSocketURL()'),expected);
+  assert.equal(run("$('joinForm').hidden"),!expected)
  }
- await run(0,"enterRoom('create')");
- const code=await run(0,'network.code');
- sims[1].inviteCode=code;
- await run(1,"$('invite').value=inviteCode;enterRoom('join')");
- await run(1,"$('switchTeam').onclick();syncRoom(network)");
- await run(0,"$('launch').onclick();syncRoom(network)");
- // A second team switch crosses the host's start request in flight.
- await run(1,"$('switchTeam').onclick();syncRoom(network)");
- for(let i of [0,1]){
-  assert.equal(await run(i,'state'),'ready');
-  assert.equal(await run(i,'player.team'),0);
-  assert.equal(await run(i,'crew[3].team'),1);
-  assert.equal(await run(i,'crew[2].team'),1)
- }
- for(now=100;now<=83000;now+=100){
-  for(let i of [0,1]){
-   await run(i,'syncRoom(network)');
-   if(now%1000===0)await run(i,'update(performance.now())');
-   if(now===100)assert.equal(await run(i,'state'),'ready');
-   if(now<=3000&&now%1000===0){
-    assert.equal(await run(i,"$('count').textContent"),['3','2','1','GO!'][now/1000])
-   }
-   if(now===4000){
-    assert.equal(await run(i,'state'),'race');
-    assert.ok(Math.abs(await run(i,'raceTime')-1)<1e-9)
-   }
-  }
-  if(await run(1,'state')==='finish')break
- }
- assert.equal(await run(0,'state'),'finish');assert.equal(await run(1,'state'),'finish');
- assert.equal(await run(0,'JSON.stringify(game.results)'),await run(1,'JSON.stringify(game.results)'));
 });
-
+test('websocket stream, input, stale frames, reconnect and authoritative finish',()=>{
+ const {run,sockets,timeouts,intervals}=online('https://game.test');
+ const Race=require('../dist/engine');
+ const seats=[{key:5,id:0,team:0,name:'Sky'},{key:6,id:1,team:1,name:'Air'}];
+ const sim=Race.create({map:2,teams:true,slots:seats});
+ const state=tick=>({map:2,teams:true,seats,game:{...sim.state,tick},ack:[0,0,0,0]});
+ const welcome={op:'welcome',code:'ABCDEF',key:6,token:'secret'};
+ run("$('invite').value='bad';$('join').onclick()");assert.equal(sockets.length,0);
+ run("$('invite').value='abcdef';$('join').onclick()");
+ const a=sockets[0];a.open();
+ assert.equal(a.url,'wss://game.test/ws');assert.equal(a.sent[0].code,'ABCDEF');
+ a.receive(welcome);a.receive({seats,map:2,teams:true});
+ assert.equal(run("$('launch').hidden"),true);
+ run("$('switchTeam').onclick()");assert.equal(a.sent.at(-1).op,'team');
+ a.receive(state(0));assert.equal(run('state'),'ready');
+ for(let i=0;i<240;i++)sim.tick(1/60);
+ a.receive(state(240));run("keys.ArrowRight=true;update(100)");
+ assert.equal(run('state'),'race');assert.equal(run('seat'),1);
+ assert.ok(run('player.display.every(Number.isFinite)'));
+ const send=[...intervals.values()].find(t=>t.ms<40);
+ send.f();assert.equal(a.sent.at(-1).x,1);
+ const count=a.sent.length;a.bufferedAmount=8192;send.f();assert.equal(a.sent.length,count);
+ a.receive({...state(60),game:{tick:60}});assert.equal(run('game.tick'),240);
+ a.close();assert.equal(intervals.size,0);
+ const retry=[...timeouts.values()].find(t=>t.ms===250);retry.f();
+ const b=sockets[1];b.open();assert.deepEqual(b.sent[0],{op:'resume',code:'ABCDEF',token:'secret'});
+ b.receive(welcome);
+ for(let i=0;i<6000&&!sim.state.results;i++)sim.tick(1/60);
+ b.receive(state(6000));assert.equal(run('state'),'finish');
+ assert.equal(run('JSON.stringify(game.results)'),JSON.stringify(sim.state.results));
+ assert.equal(intervals.size,0);run('accept()');assert.equal(run('state'),'menu')
+});
+test('recovery deadline cleans up timers even if the peer never closes',()=>{
+ const {run,sockets,timeouts,intervals}=online('https://game.test');
+ run("$('create').onclick()");const a=sockets[0];a.open();
+ a.receive({op:'welcome',code:'ABCDEF',key:1,token:'test'});
+ a.close=()=>{};run("network.last=-7000");
+ ;[...intervals.values()].find(t=>t.ms===2000).f();
+ assert.equal(intervals.size,0);
+ const expiry=[...timeouts.values()].find(t=>t.ms===15000);
+ expiry.f();
+ assert.equal(run('network'),null);
+ assert.equal(run('state'),'room');
+ assert.match(run("$('roomError').textContent"),/연결/);
+ assert.equal(timeouts.size,0)
+});

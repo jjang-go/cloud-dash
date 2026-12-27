@@ -1,4 +1,4 @@
 {
- "name":"cloud-dash","private":true,"version":"3.0.1","engines":{"node":">=22"},
- "scripts":{"start":"node server/index.js","pack:game":"node scripts/pack.js","test":"node scripts/pack.js && node --test test/*.test.js"}
+ "name":"cloud-dash","private":true,"version":"3.1.0","engines":{"node":">=22"},
+ "scripts":{"start":"go run .","pack:game":"node scripts/pack.js","test":"node scripts/pack.js && node --test test/*.test.js && go test -count=1 ./..."}
 }

@@ -1,9 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const Race=require('../dist/engine.js');
-const {createLobby}=require('../server/rooms');
-const {handler}=require('../server/index');
-const {Readable}=require('node:stream');
 function seed(s){return ()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)}
 const people=['Sky','Air','Bird','Cloud'].map((name,i)=>({name,id:i%3}));
 function fresh(teams=false){
@@ -61,43 +58,4 @@ test('all courses, branches, team and solo, wait for last finisher',()=>{
 test('a later arrival wins on points and a tie favors more gates',()=>{
  const a=Array.from({length:4},(_,i)=>({slot:i,place:i+1,team:i%2,hits:[10,20,48,0][i],center:0,chains:0,actions:0}));
  let p=Race.podium(a,false);assert.deepEqual(p.rows.map(r=>r.slot),[2,1,0,3]);a[3].place=0;assert.equal(Race.podium(a,false),null)
-});
-test('room capacity, identity, four independent seats, shared finish, cleanup',()=>{
- let t=0,l=createLobby(()=>t),a=l.dispatch({op:'create',teams:true,map:2,...people[0]}),code=a.code;
- const seats=[a,...people.slice(1).map(p=>l.dispatch({op:'join',code,...p}))];
- assert.throws(()=>l.dispatch({op:'join',code}));
- assert.throws(()=>l.dispatch({op:'sync',code,token:'bad'}));
- assert.throws(()=>l.dispatch({op:'start',code,token:seats[1].token}));
- l.dispatch({op:'start',code,token:a.token});
- assert.throws(()=>l.dispatch({op:'join',code}));
- let last;
- for(t=0;t<95000;t+=100){
-  for(let j=0;j<4;j++){
-   if(j===3&&t>12000)continue;
-   last=l.dispatch({op:'sync',code,token:seats[j].token,seq:t+1,x:j-1,y:0,boost:j<2,fire:t,place:1,total:99999999});
-   assert(!JSON.stringify(last).includes(seats[(j+1)%4].token));
-  }
-  if(last.game.results)break
- }
- assert.equal(last.game.done,4);assert(last.game.results.rows.every(a=>a.total<=1304));
- for(let s of seats)assert.deepEqual(l.dispatch({op:'sync',code,token:s.token}).game.results,last.game.results);
- t+=150000;l.advance();assert.equal(l.rooms.size,0)
-});
-test('HTTP entry, static game, two humans plus bots, host migration',async()=>{
- let time=0,l=createLobby(()=>time),app=handler(l);
- async function post(payload,url='/api'){
-  const req=Readable.from([Buffer.from(JSON.stringify(payload))]);req.url=url;req.method=url==='/api'?'POST':'GET';
-  const out={setHeader(){},writeHead(s){this.status=s},end(b){this.body=b}};
-  await app(req,out);return out
- }
- assert.equal((await post({},'/')).status,200);
- assert.equal((await post({},'/../server/index.js')).status,404);
- const create=JSON.parse((await post({op:'create'})).body);
- const code=create.code;
- const b=JSON.parse((await post({op:'join',code})).body);
- await post({op:'leave',code,token:create.token});
- let c=JSON.parse((await post({op:'join',code})).body);
- let res=JSON.parse((await post({op:'start',code,token:b.token})).body);
- assert.equal(res.me,0);assert.equal(res.game.crew.filter(a=>a.bot).length,2);
- time+=97000;l.advance();assert.equal(l.dispatch({op:'sync',code,token:c.token}).game.done,4);
 });

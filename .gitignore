@@ -6,3 +6,5 @@ node_modules/
 web/dist/
 mobile/ios/
 mobile/android/
+
+/cloud-dash

@@ -99,11 +99,10 @@
 </section>
 <section id="room" hidden><p id="roomMode"></p>
 <div id="joinForm">
-<label>서버 주소<input id="endpoint" type="url" placeholder="https://… 또는 http://localhost:8080" autocapitalize="none" autocomplete="off"></label>
 <label>조종사 이름<input id="nickname" maxlength="8" placeholder="비워 두면 캐릭터 이름"></label>
 <button id="create" class="primary">방 만들기</button>
 <label>초대 코드<input id="invite" placeholder="친구의 여섯 자리 코드" maxlength="6" autocapitalize="characters"></label>
-<button id="join">코드로 참가</button><p>게임 서버를 실행한 뒤 같은 주소로 접속해 주세요. 서버 없이도 메인 화면에서 AI와 경기할 수 있어요.</p></div>
+<button id="join">코드로 참가</button><p>방을 만들면 친구에게 공유할 여섯 자리 초대 코드가 생겨요.</p></div>
 <div id="waiting" hidden>초대 코드 <strong id="code"></strong><ol id="seats"></ol><button id="switchTeam" hidden>팀 변경</button><p id="waitText"></p><button class="primary" id="launch">함께 출발</button></div><p id="roomError" role="status"></p></section>
 <div id="result" hidden></div>
 <button class="primary" id="ok"></button><button id="back" hidden>처음으로</button>

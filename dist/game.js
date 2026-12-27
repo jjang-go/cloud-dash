@@ -42,7 +42,7 @@ function choose(dir){
 function clearInputs(){
  keys={};holding=false;stickId=undefined;stickX=stickY=0;$('stick').firstElementChild.style.transform=''
 }
-let crew=[],game,localSim,teams=false,seat=0,network=null,seq=0,fireId=0,fast=1,focus=null,watching=false;
+let crew=[],game,localSim,teams=false,seat=0,network=null,fireId=0,fast=1,focus=null,watching=false;
 const teamLabel=r=>r.team===0?'파랑':r.team===1?'빨강':'';
 const isHome=()=>['menu','book','help','room'].includes(state);
 const active=()=>['ready','race','watch'].includes(state);
@@ -81,7 +81,7 @@ function control(){
  y:Number(!!(keys.ArrowUp||keys.KeyW))-Number(!!(keys.ArrowDown||keys.KeyS))+stickY,
  boost:!!(keys.Space||holding),fire:fireId}
 }
-function useItem(){if(state==='race'&&player.item)fireId++}
+function useItem(){if(state==='race'&&player.item){fireId++;if(network)sendInput(network)}}
 function pause(){
  if(!active())return;
  previousState=state;state='pause';clearInputs();
@@ -259,7 +259,7 @@ function update(time){
  if(active()){
   if(network){
    tick(dt);
-   for(const r of crew)if(r.display)for(const [j,v] of [r.x,r.y,r.z].entries())r.display[j]+=(v-r.display[j])*(1-Math.exp(-29*dt))
+   smoothFlight(network,dt)
   }else{
    let n=Math.max(1,Math.ceil(elapsed*90));for(let i=0;i<n;i++)tick(elapsed/n)
   }
