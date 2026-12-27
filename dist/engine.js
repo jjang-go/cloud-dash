@@ -1,18 +1,48 @@
 'use strict';
 const CloudRace=(()=>{
 const {sin,cos,abs}=Math,T=Math.PI*2,PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const names=['루루','모카','치즈','호두','하늘'];
+// Array positions are stable pilot IDs on the wire. Append new pilots at the end.
+const pilots=[
+ {name:'루루',species:'토끼',kind:'rabbit',fur:'fff9ee',scarf:'fa3445',plane:['ff3345','b61437','ffe055']},
+ {name:'모카',species:'곰',kind:'bear',fur:'cc773b',scarf:'ffb11b',plane:['16bbba','097798','ffad35']},
+ {name:'치즈',species:'고양이',kind:'cat',fur:'ffb44a',scarf:'ff6688',plane:['9761ff','5d35ad','ff88b1']},
+ {name:'호두',species:'다람쥐',kind:'chipmunk',fur:'ca6838',scarf:'14dfd0',plane:['ff9326','e64820','48edec']},
+ {name:'하늘',species:'펭귄',kind:'penguin',fur:'244486',scarf:'ff5572',plane:['408bff','2640a1','fd5e82']},
+ {name:'로지',species:'여우',kind:'fox',fur:'ff642b',scarf:'6946cc',plane:['ff548f','b92364','ffce54']},
+ {name:'콩이',species:'개구리',kind:'frog',fur:'80dc56',scarf:'ff8033',plane:['68cb32','14864a','fff055']},
+ {name:'보리',species:'강아지',kind:'puppy',fur:'ffdf9d',scarf:'3983ff',plane:['ffcd1c','ec7924','4b8afa']},
+ {name:'설이',species:'판다',kind:'panda',fur:'fffaf5',scarf:'ff4565',plane:['334472','152249','2eeace']},
+ {name:'별이',species:'아기 용',kind:'dragon',fur:'47dcc5',scarf:'f458ab',plane:['50e5e3','1670bd','ef67ce']}
+];
+const names=pilots.map(p=>p.name);
+// Two identical half-laps with opposite headings keep the track closed.
+function canyonYaw(t){
+ const gates=t*12/PI,half=Math.floor(gates/12),j=gates-half*12;
+ const u=clamp((j-6)/4,0,1);
+ return half*PI+(j<6?.32*sin(j*PI/3):PI*u-.275*sin(T*u))
+}
+// Motion is evaluated from race seconds, independent of screen refresh and local clocks.
+// Moving rings use [horizontal amplitude, vertical amplitude, angular speed].
+// Bumpers use [gate interval, center X, center Y, X travel, Y travel, angular speed].
 const routes=[
- {name:'구름 풍차섬',desc:'넓은 커브와 바람길',colors:['248df9','50cbff','97eaff','d8faff','a2dffd','75c8fc'],fog:[.72,.917,1],rail:'2bd9fc',step:45,
+ {name:'구름 풍차섬',desc:'넓은 커브와 좌우 이동 링',colors:['248df9','50cbff','97eaff','d8faff','a2dffd','75c8fc'],fog:[.72,.917,1],rail:'2bd9fc',step:45,
+  moving:{4:[4,0,1.4],8:[0,4,1.3],13:[5,0,1.55],18:[4,0,1.5],22:[5,0,1.4]},
+  bumpers:[[5,-6,1,7,0,1.55],[12,5,2,9,0,1.45],[19,6,1,0,6,1.6]],
   yaw:t=>t+.51*sin(2*t)-.21*sin(4*t),pitch:t=>.265*sin(3*t)-.09*sin(t),
   line:[[0,0],[0,0],[5,2],[10,5],[4,7],[-4,4],[-9,-2],[-5,-6],[1,-4],[0,0],[0,0],[0,0],[2,1],[10,5],[10,0],[2,-5],[-6,-6],[-10,0],[-4,6],[4,7],[9,1],[6,-5],[-3,-4],[-6,1]],fork:9},
- {name:'벚꽃 계곡',desc:'붉은 다리와 연속 S자',colors:['8154c9','e790cf','ffbeaa','ffedbe','ffc2b5','dc8cb8'],fog:[1,.77,.78],rail:'ff658e',step:43,
-  yaw:t=>t+.34*sin(4*t)-.323*sin(6*t),pitch:t=>.20*sin(5*t)+.125*sin(t),
+ {name:'벚꽃 계곡',desc:'180° 헤어핀과 꽃잎 범퍼',colors:['8154c9','e790cf','ffbeaa','ffedbe','ffc2b5','dc8cb8'],fog:[1,.77,.78],rail:'ff658e',step:43,
+  moving:{3:[4,0,1.65],7:[0,4,1.45],10:[5,0,1.7],14:[4,0,1.6],19:[0,4,1.75],22:[4,0,1.6]},
+  bumpers:[[4,0,-3,0,7,1.6],[8,-6,0,9,0,1.6],[13,-4,1,7,0,1.8],[20,6,-3,0,7,1.85]],
+  yaw:canyonYaw,pitch:t=>.20*sin(5*t)+.125*sin(t),
   line:[[0,0],[1,0],[-7,4],[-11,1],[-4,-5],[5,-4],[11,1],[3,6],[-6,3],[-10,-4],[-2,-6],[6,0],[8,6],[0,3],[-8,-1],[-4,-6],[0,0],[0,0],[0,0],[2,1],[10,-4],[3,-7],[-7,-3],[-9,4]],fork:16},
- {name:'오로라 빙하',desc:'얼음 동굴과 급강하',colors:['16185a','245299','447cd2','a2dfef','78aedf','6f65ba'],fog:[.37,.58,.85],rail:'4dffee',step:48,
+ {name:'오로라 빙하',desc:'급강하와 상하 이동 링',colors:['16185a','245299','447cd2','a2dfef','78aedf','6f65ba'],fog:[.37,.58,.85],rail:'4dffee',step:48,
+  moving:{3:[0,3,1.6],5:[3,0,1.65],10:[0,5,1.5],11:[0,4,1.7],16:[0,4,1.8],18:[4,0,1.5],22:[0,5,1.6]},
+  bumpers:[[3,7,3,0,7,1.55],[9,7,3,8,0,1.8],[12,-6,-1,0,8,1.7],[16,-3,3,0,8,1.65],[21,7,1,9,0,1.6]],
   yaw:t=>t-.43*sin(2*t)+.23*sin(4*t),pitch:t=>.44*sin(3*t)-.24*sin(5*t),
   line:[[0,0],[0,0],[6,6],[10,8],[4,2],[-5,-5],[-10,-8],[-3,-3],[5,4],[10,8],[6,1],[0,-6],[-4,0],[0,0],[0,0],[0,0],[0,2],[-7,8],[-10,4],[-3,-3],[5,-8],[10,-2],[6,6],[-3,6]],fork:13},
- {name:'캔디 왕국',desc:'도넛 터널과 두 번의 갈림길',colors:['6c54ef','9b99ff','7de7ff','fff4fa','ffc2e5','faa2da'],fog:[1,.76,.91],rail:'ff5ca9',step:44,
+ {name:'캔디 왕국',desc:'두 갈림길과 회전 이동 링',colors:['6c54ef','9b99ff','7de7ff','fff4fa','ffc2e5','faa2da'],fog:[1,.76,.91],rail:'ff5ca9',step:44,
+  moving:{2:[4,3,1.45],4:[4,0,1.7],9:[5,3,1.4],11:[4,3,1.55],13:[4,2,1.6],15:[4,3,1.4],17:[4,3,1.45],21:[4,3,1.4],23:[4,2,1.7]},
+  bumpers:[[3,6,4,6,5,1.5],[9,-3,-3,8,5,1.4],[12,5,4,7,5,1.6],[15,-5,-2,7,5,1.7],[21,4,2,8,5,1.5]],
   yaw:t=>t+.39*sin(2*t)-.25*sin(6*t),pitch:t=>.30*sin(t)+.25*sin(5*t),
   line:[[0,0],[0,0],[-5,5],[3,7],[9,2],[2,-2],[0,0],[0,0],[0,0],[1,-1],[-7,-7],[-8,0],[1,7],[10,2],[4,-5],[-4,-6],[-7,0],[0,3],[0,0],[0,0],[0,0],[0,1],[8,6],[6,-2]],fork:6,fork2:18}
 ];
@@ -38,7 +68,7 @@ function rollWeather(position,random=Math.random()){
 const itemInfo=Object.fromEntries(weatherItems.map(i=>[i.id,i]));
 function path(mapId){
  const route=routes[mapId],step=route.step,finish=step*48;
- function choices(i){
+ function choices(i,time=0){
  let j=(i+lapSize)%lapSize,delta=j-(route.fork2&&j>=route.fork2?route.fork2:route.fork),flip=i>lapSize?-1:1;
  if(delta>=0&&delta<3){
   let x=[7,12,7][delta],y=[3,6,3][delta];if(route.fork2&&j>=route.fork2)flip*=-1;
@@ -46,23 +76,34 @@ function path(mapId){
  }
  let [x,y]=route.line[j],kind=j%3===1?'item':'normal';
  if(j===0)kind='normal';
+ const motion=route.moving[j];
+ if(motion){
+  const [dx,dy,speed]=motion,phase=time*speed+i;
+  x+=dx*sin(phase);y+=dy*cos(phase)
+ }
  return [{x:x*flip,y:y*(flip===1?1:-.89),kind}]
 }
-function selectGate(i,lane=0){
- const list=choices(i);return list[lane]||list[0]
+function selectGate(i,lane,time){
+ const list=choices(i,time);return list[lane]||list[0]
 }
-function gateAt(i,lane=0){const a=selectGate(i,lane);return [a.x,a.y]}
-function nearestGate(p,i){
- const list=choices(i);let best=Infinity,g;
+function gateAt(i,lane=0,time=0){const a=selectGate(i,lane,time);return [a.x,a.y]}
+function nearestGate(p,i,time=0){
+ const list=choices(i,time);let best=Infinity,g;
  for(let a of list){let d=Math.hypot(a.x-p.x,a.y-p.y);if(d<best){best=d;g=a}}
  return {...g,d:best}
 }
-function courseAt(z,lane=0){
- let i=Math.floor(z/step),a=selectGate(i,lane),b=selectGate(i+1,lane),t=(1-cos(PI*(z/step-i)))/2;
+function courseAt(z,lane=0,time=0){
+ let i=Math.floor(z/step),a=selectGate(i,lane,time),b=selectGate(i+1,lane,time),t=(1-cos(PI*(z/step-i)))/2;
  return [a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t]
 }
 
- return {route,step,finish,choices,nearestGate,courseAt,gateAt}
+ function bumper(i,time){
+  const spec=route.bumpers.find(b=>b[0]===i%lapSize);
+  if(!spec||i<0||i>=48)return null;
+  const [,x,y,dx,dy,speed]=spec,phase=time*speed+i,flip=i<lapSize?1:-1;
+  return {x:flip*(x+dx*sin(phase)),y:flip*(y+dy*cos(phase)),z:(i+.5)*step}
+ }
+ return {route,step,finish,choices,nearestGate,courseAt,gateAt,bumper}
 }
 const ringScale=r=>r.mini?.65:1;
 const escaped=(r,w)=>!!w.axis&&abs(r[w.axis]-w.origin)>=(w.kind==='rain'?5:4);
@@ -80,7 +121,7 @@ function podium(crew,teams){
  return {rows,scores,winner}
 }
 function create({map=0,teams=false,slots=[],random=Math.random}={}){
- const {route,step,finish,choices,nearestGate,courseAt}=path(map),lengthLap=finish/2;
+ const {route,step,finish,bumper,nearestGate,courseAt}=path(map),lengthLap=finish/2;
  const assignments=[];
  for(let i=0;i<4;i++){
   const blue=assignments.filter(v=>v===0).length;
@@ -88,10 +129,10 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
   assignments.push(!teams?-1:suggested===0||suggested===1?suggested:blue<=i-blue?0:1)
  }
  const crew=Array.from({length:4},(_,slot)=>{
-  const seat=slots[slot],id=seat?.id??((slots[0]?.id||0)+slot)%5;
+  const seat=slots[slot],id=seat?.id??((slots[0]?.id||0)+slot)%names.length;
   return {slot,id,name:seat?.name||names[id],bot:!seat,team:assignments[slot],
    x:[-3,3,-8,8][slot],y:0,z:0,dx:0,dy:0,v:0,energy:50,boost:false,
-   ward:0,mirror:0,comet:0,frost:0,lift:0,mini:0,slow:0,safe:0,blackout:0,shine:0,
+   ward:0,mirror:0,comet:0,frost:0,lift:0,mini:0,slow:0,impact:0,safe:0,blackout:0,shine:0,
    item:'',warning:null,weather:'',delay:0,burst:0,kick:0,rank:slot+1,
    place:0,time:0,next:1,hits:0,center:0,combo:0,chains:0,uses:0,actions:0,
    note:'',ttl:0,passed:'',fireId:0}
@@ -150,7 +191,7 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
   }
  }
  function cross(r){
-  const gate=nearestGate(r,r.next),scale=ringScale(r),hit=gate.d<=4.95*scale;
+  const gate=nearestGate(r,r.next,state.elapsed),scale=ringScale(r),hit=gate.d<=4.95*scale;
   r.passed=hit?gate.kind:'miss';r.next++;
   if(!hit){r.combo=0;return}
   r.hits++;r.combo++;r.kick=.46;
@@ -164,14 +205,14 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
   if(gate.kind==='turbo'){r.burst=Math.max(r.burst,1.68);tell(r,'가속 기류 진입!')}
  }
  function fly(r,input,dt){
-  for(let key of ['ttl','ward','mirror','frost','lift','mini','safe','slow','blackout','shine','kick','delay'])r[key]=Math.max(0,r[key]-dt);
+  for(let key of ['impact','ttl','ward','mirror','frost','lift','mini','safe','slow','blackout','shine','kick','delay'])r[key]=Math.max(0,r[key]-dt);
   if(r.comet){r.energy=Math.min(100,r.energy+12*Math.min(dt,r.comet));r.comet=Math.max(0,r.comet-dt)}
   if(r.warning&&(r.warning.time-=dt)<=0)resolve(r);
   let x=input?.x||0,y=input?.y||0,b=input?.boost,bot=r.bot||input?.auto;
-  const t=state.elapsed,slot=r.slot,g=nearestGate(r,r.next);
+  const t=state.elapsed,slot=r.slot,g=nearestGate(r,r.next,t);
   if(bot){
    const lane=Number((slot===1||slot===2)!==(r.z>=lengthLap));
-   const [cx,cy]=courseAt(r.z+step*(.29+.08*sin(t+slot)),lane);
+   const [cx,cy]=courseAt(r.z+step*(.29+.08*sin(t+slot)),lane,t+.28);
    const phase=slot*2.18+t*1.81;
    x=(cx+(4.15+slot*.35)*sin(phase)-r.x-r.dx*.11)*.24;
    y=(cy+3.25*cos(phase*.68)-r.y-r.dy*.11)*.28;
@@ -187,17 +228,32 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
    if(!x||bot)x=(g.x-r.x-r.dx*.12)*.23;
    if(!y||bot)y=(g.y-r.y-r.dy*.12)*.23
   }
-  r.boost=!!((b&&r.energy>0||r.burst)&&!r.slow&&!r.blackout);
+  const segment=Math.floor(r.z/step),distance=(segment+.5)*step-r.z;
+  if((bot||r.comet&&!input?.y)&&distance>0&&distance<step*.45){
+   const obstacle=bumper(segment,t+distance/Math.max(22,r.v));
+   if(obstacle&&abs(obstacle.x-r.x)<4&&abs(obstacle.y-r.y)<4)
+    y=obstacle.y>0?-1:1
+  }
+  r.boost=!!((b&&r.energy>0||r.burst)&&!r.slow&&!r.blackout&&!r.impact);
   if(r.boost){
    if(r.burst)r.burst=Math.max(0,r.burst-dt);else r.energy=Math.max(0,r.energy-dt*29)
   }
-  const speed=r.slow?(r.weather==='rain'?19:22):r.blackout?33:r.burst?56:r.boost?49:r.kick?37:33;
+  const speed=r.impact?16:r.slow?(r.weather==='rain'?19:22):r.blackout?33:r.burst?56:r.boost?49:r.kick?37:33;
   r.v+=(speed-r.v)*(1-Math.exp(-3.95*dt));
   const k=1-Math.exp(-9*dt),ctrl=r.frost?.65:1,a=r.z*T/lengthLap;
   r.dx+=(clamp(x,-1,1)*18*ctrl-r.dx)*k;r.dy+=(clamp(y,-1,1)*15*ctrl-r.dy)*k;
+  const px=r.x,py=r.y;
   r.x=clamp(r.x+dt*(r.dx-12*(route.yaw(a+10*T/lengthLap)-route.yaw(a))),-16,16);
   r.y=clamp(r.y+dt*(r.dy-2.6*route.pitch(a)+(r.lift?7:0)),-11,11);
-  r.z+=r.v*dt
+  const travel=r.v*dt;
+  // Sweep the flight segment across the obstacle plane exactly once.
+  if(distance>0&&distance<=travel){
+   const f=distance/travel,o=bumper(segment,t-dt*(1-f));
+   if(o&&Math.hypot(px+(r.x-px)*f-o.x,py+(r.y-py)*f-o.y)<=3.6){
+    r.impact=.95;r.combo=0;r.boost=false;tell(r,'범퍼 충돌 · 감속!',.95)
+   }
+  }
+  r.z+=travel
  }
  function tick(dt,inputs=[]){
   if(state.results)return;
@@ -223,6 +279,6 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
  }
  return {state,tick,fire,warn,cross,resolve}
 }
-return {path,create,weatherItems,itemInfo,rollWeather,ringScale,escaped,names,routes,points,podium}
+return {path,create,weatherItems,itemInfo,rollWeather,ringScale,escaped,pilots,names,routes,points,podium}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CloudRace;

@@ -22,7 +22,7 @@ function curve(z){
   p[0]+(n[0]-p[0])*t,p[1]+(n[1]-p[1])*t,p[2]+(n[2]-p[2])*t,1]
 }
 function viewFrom(p){
- const m=curve(p.z),a=T*p.z/lengthLap,lead=route.yaw(a+.075)-route.yaw(a),angle=clamp(lead,-.19,.19),
+ const m=curve(p.z),a=T*p.z/lengthLap,lead=route.yaw(a+.075)-route.yaw(a),angle=clamp(lead,-.29,.29),
  bank=angle*.65,cam=Math.max(11.5,8/ratio),height=cam*.274;
  const view=mul(m,mat(p.x,p.y,0,-route.pitch(a)*.22,-angle*.53,-bank));
  let inv=[view[0],view[4],view[8],0,view[1],view[5],view[9],0,view[2],view[6],view[10],0,0,0,0,1];
@@ -30,9 +30,10 @@ function viewFrom(p){
  inv[13]-=height;inv[14]-=cam;
  return {inv,bank,cam,height,fy:1.72-clamp((p.v-33)*.013,0,.215)}
 }
-function choices(i){return course.choices(i)}
-function nearestGate(p,i){return course.nearestGate(p,i)}
-function courseAt(z,lane){return course.courseAt(z,lane)}
+function courseTime(){
+ // Smooth the interval between snapshots using the server clock, even after resume.
+ return game.elapsed+(network&&game.countdown===0&&!game.results?clamp((performance.now()-network.received)/1000,0,.1):0)
+}
 function courseMap(){
  const svg=$('mapPath');svg.setAttribute('points',outline.filter((a,i)=>i%3===0).map(p=>p.join(',')).join(' '));
  $('courseName').textContent=route.name;

@@ -165,7 +165,7 @@ function renderRoom(a){
  $('switchTeam').textContent=(a.seats[seat].team?'파랑':'빨강')+' 팀으로 이동';
  $('seats').innerHTML=Array.from({length:4},(_,j)=>{
   let p=a.seats[j],t=a.teams?Number(filled[j]===1):-1;
-  return '<li><b class="team'+t+'">'+(a.teams?(t?'빨강':'파랑'):(j+1)+'번')+'</b> '+(p?safeName(p.name):'AI 대기')+(j===seat?' (나)':'')+(j===0?' · 방장':'')+'</li>'
+  return '<li><b class="team'+t+'">'+(a.teams?(t?'빨강':'파랑'):(j+1)+'번')+'</b> '+(p?safeName(p.name):'AI 대기')+(j===seat?' (나)':'')+(j===0?' · 방장':'')+(p?' · '+names[p.id]:'')+'</li>'
  }).join('');
  $('launch').hidden=seat!==0;$('launch').disabled=a.seats.length<2;
  $('waitText').textContent=seat?'방장이 출발하면 함께 시작해요.':'두 명부터 출발 가능해요. 빈자리는 AI가 맡아요.'

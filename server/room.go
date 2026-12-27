@@ -162,7 +162,7 @@ func (l *lobby) enter(c command, p *peer) (*room, *seat, error) {
 		if len(r.seats) >= 4 {
 			return nil, nil, errors.New("네 자리가 모두 찼어요.")
 		}
-		if c.ID < 0 || c.ID > 2 {
+		if c.ID < 0 || c.ID >= len(rules.Names) {
 			c.ID = 0
 		}
 		base := []rune(name)

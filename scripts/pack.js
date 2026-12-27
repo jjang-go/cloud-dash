@@ -19,6 +19,6 @@ console.log('Packed',Buffer.byteLength(html),'bytes');
 
 // Offline and online use the same route coordinates and item tables.
 const {routes,names,weatherItems}=require('../dist/engine.js');
-const rules={names,routes:routes.map(({step,line,fork,fork2})=>({step,line,fork,fork2})),
+const rules={names,routes:routes.map(({step,line,fork,fork2,moving,bumpers})=>({step,line,fork,fork2,moving,bumpers})),
  items:weatherItems.map(({id,name,tip,odds})=>({id,name,tip,odds}))};
 fs.writeFileSync(path.join(root,'server','rules.json'),JSON.stringify(rules,null,2)+'\n');

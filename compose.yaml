@@ -2,7 +2,7 @@ name: cloud-dash
 services:
   game:
     build: .
-    image: cloud-dash:3.2.0
+    image: cloud-dash:3.3.0
     restart: unless-stopped
     ports:
       - "${BIND_IP:-127.0.0.1}:${GAME_PORT:-8080}:8080"

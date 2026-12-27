@@ -97,22 +97,22 @@ func TestWebSocket(t *testing.T) {
 		t.Fatal("invalid guest received a session")
 	}
 	a, b := open(), open()
-	write(a, command{Op: "create", Name: "하늘", Teams: true, Map: 3})
+	write(a, command{Op: "create", Name: "하늘", ID: 9, Teams: true, Map: 3})
 	host := receive(a)
 	if host.Op != "welcome" || len(host.Code) != 6 || host.Token == "" {
 		t.Fatal("bad welcome")
 	}
-	if lobby := receive(a); len(lobby.Seats) != 1 || lobby.Seats[0].Name != "하늘" {
+	if lobby := receive(a); len(lobby.Seats) != 1 || lobby.Seats[0].Name != "하늘" || lobby.Seats[0].ID != 9 {
 		t.Fatal("no lobby")
 	}
-	write(b, command{Op: "join", Name: "구름", Code: host.Code})
+	write(b, command{Op: "join", Name: "구름", ID: 7, Code: host.Code})
 	guest := receive(b)
 	if guest.Token == host.Token || len(receive(b).Seats) != 2 || len(receive(a).Seats) != 2 {
 		t.Fatal("bad join")
 	}
 	write(a, command{Op: "start"})
 	for _, c := range []*websocket.Conn{a, b} {
-		if f := receive(c); f.Game == nil || f.Game.Map != 3 || !f.Game.Teams {
+		if f := receive(c); f.Game == nil || f.Game.Map != 3 || !f.Game.Teams || f.Game.Crew[0].ID != 9 || f.Game.Crew[1].ID != 7 {
 			t.Fatal("missing start")
 		}
 	}
@@ -128,7 +128,7 @@ func TestWebSocket(t *testing.T) {
 	if m := receive(c); m.Key != guest.Key || m.Token != guest.Token {
 		t.Fatal("resume failed")
 	}
-	if m := receive(c); m.Game == nil || m.Game.Tick < 3 {
+	if m := receive(c); m.Game == nil || m.Game.Tick < 3 || m.Game.Crew[1].ID != 7 {
 		t.Fatal("lost progress")
 	}
 	write(c, command{Op: "leave"})
@@ -161,7 +161,7 @@ func TestLiveRace(t *testing.T) {
 		if i == 0 {
 			op = "create"
 		}
-		cmd, _ := json.Marshal(command{Op: op, Name: rules.Names[i], Code: code, Teams: true})
+		cmd, _ := json.Marshal(command{Op: op, Name: rules.Names[i+6], ID: i + 6, Code: code, Teams: true})
 		if err = send(ctx, c, cmd); err != nil {
 			t.Fatal(err)
 		}

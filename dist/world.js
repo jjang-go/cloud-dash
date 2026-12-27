@@ -102,7 +102,6 @@ function star(c,x,y,z,r){
  }
 }
 const navy='203258',gold='ffb321',yellow='ffdc43',milk='fff8e7',white='ffffff',ink='291e35',red='ed293c';
-const colors=[['ff3345','b61437','ffe055'],['16bbba','097798','ffad35'],['9761ff','5d35ad','ff88b1'],['ff9326','e64820','48edec'],['408bff','2640a1','fd5e82']];
 function wing(color,span,depth,h,tip,stripes=true){
  // rounded airfoil with painted stripes
  let n=quality===1?64:32;
@@ -117,7 +116,7 @@ function wing(color,span,depth,h,tip,stripes=true){
  }
 }
 function airframe(id){
- let [c,d,t]=colors[id];
+ let [c,d,t]=CloudRace.pilots[id].plane;
  ball(c,0,0,-.3,.82,.77,2.04,.75,44);
  ball(d,0,.55,-.18,.68,.3,.9,.1);
  ball(navy,0,.63,-.15,.62,.25,.81,.15);
@@ -152,33 +151,104 @@ function propeller(){
   ball(milk,0,1.09,0,.146,.05,.046)
  })
 }
+// The same geometry is used for the roster portraits and the aircraft.
 function animal(id){
- let type=id%3,f=['fff9ee','cc773b','ffb44a'][type],sc=['fa3445','ffb11b','ff6688'][type];
+ const {kind,fur:f,scarf}=CloudRace.pilots[id],dark='302844',cocoa='793826';
+ const frog=kind==='frog',bird=kind==='penguin',dragon=kind==='dragon';
+ const sides=[-1,1];
  ball(f,0,.93,0,.471,.453,.4);
- for(let i of [-1,1]){
-  ball(f,i*.45,.901,.365,.18,.18,.17);
+ ball(scarf,0,1.146,0,.541,.178,.508);
+ ball(f,0,1.66,0,.789,.681,.685,.22,44);
+ for(const i of sides){
+  ball(kind==='panda'?dark:f,i*.45,.901,.365,.18,.18,.17);
   group(mat(i*.43,1.997,-.04,-.14,0,-i*.24),()=>{
-   if(type===0){
-    ball(f,0,.32,0,.204,.622,.167,.24);
-    ball('ff99a7',0,.37,.087,.12,.455,.093,.21)
-   }else if(type===1){
-    ball(f,i*.079,.02,0,.297,.281,.18);ball('ffb990',i*.079,.02,.075,.186,.177,.13)
-   }else{
-    rod(f,0,-.14,0,0,.37,0,.319,.047);
-    ball(f,0,.36,0,.049);ball('ff847d',0,.125,.094,.121,.2,.085)
+   switch(kind){
+    case 'rabbit':
+     ball(f,0,.32,0,.204,.622,.167,.24);
+     ball('ff99a7',0,.37,.087,.12,.455,.093,.21);break;
+    case 'bear':case 'panda':{
+     const panda=kind==='panda';
+     ball(panda?dark:f,i*.079,panda?.25:.24,0,.297,.281,.18);
+     ball(panda?'594864':'ffb990',i*.079,panda?.25:.24,.075,.186,.177,.13);break
+    }
+    case 'cat':
+     rod(f,0,-.14,0,i*.073,.583,0,.342,.046);
+     ball(f,i*.073,.58,0,.049);ball('ff847d',i*.053,.365,.086,.107,.166,.082);break;
+    case 'chipmunk':
+     ball(f,i*.072,.255,0,.19,.285,.149);
+     ball('ffba84',i*.072,.288,.082,.113,.197,.091);break;
+    case 'fox':
+     rod(f,0,-.12,0,i*.095,.47,0,.339,.135);
+     rod(dark,i*.095,.47,0,i*.125,.68,0,.136,.029);
+     ball(dark,i*.125,.68,0,.03);
+     ball(milk,i*.065,.225,.15,.136,.26,.095);break;
+    case 'puppy':
+     group(mat(i*.278,-.37,.094,0,0,i*.46),()=>ball('9a4f32',0,0,0,.244,.564,.264));break;
+    case 'dragon':
+     rod('ffe687',0,.037,0,-i*.06,.738,-.12,.158,.032);
+     ball(gold,-i*.06,.738,-.12,.037);
+     for(let j=0;j<3;j++){
+      group(mat(i*.34,-.19+j*.135,-.088,0,0,-i*(1.8-.49*j)),()=>{
+       ball('207698',0,.096,0,.135,.298,.084);
+       ball('81fff0',0,.082,.053,.079,.249,.047)
+      })
+     }break
    }
+  });
+  if(kind==='chipmunk'){
+   for(const [x,color] of [[.235,milk],[.385,cocoa]]){
+    group(mat(i*x,1.72,0,0,0,-i*x*.83),()=>ball(color,0,0,0,.062,.642,.699-x*.19))
+   }
+   ball('ffe5b7',i*.407,1.447,.415,.337,.247,.213)
+  }
+  if(bird)ball(milk,i*.234,1.553,.405,.405,.435,.291);
+  if(kind==='fox')group(mat(i*.366,1.448,.429,0,i*.398,i*.34),()=>ball(milk,0,0,0,.435,.204,.194));
+  if(kind==='panda'||kind==='puppy'&&i===1){
+   group(mat(i*.323,1.621,.566,0,i*.43,i*.48),()=>ball(kind==='panda'?dark:'bc6b39',0,0,0,.206,.248,.093))
+  }
+ }
+ if(kind==='cat'){
+  for(const i of sides)for(let j=0;j<2;j++)rod(cocoa,i*.53,1.51-.074*j,.493,i*.855,1.58-.18*j,.45,.017,.011)
+ }
+ if(kind==='chipmunk'){
+  // Curled plume behind the cockpit.
+  group(mat(.44,1.48,-.89,0,.62,-.18),()=>{
+   hoop(cocoa,0,0,0,.45,.54,.226,.18,-PI*.58,PI*.87);
+   hoop('ffb653',0,0,.161,.45,.54,.084,.18,-PI*.58,PI*.87);
+   ball(f,-.31,.18,0,.288,.313,.24)
   })
  }
- ball(sc,0,1.146,0,.541,.178,.508);
- ball(f,0,1.66,0,.789,.681,.685,.22,44);
- if(type)ball(milk,0,1.483,.52,.417,.257,.193,.19);
- group(mat(0,1.896,0,-.14),()=>{group(mat(0,0,0,PI/2),()=>hoop('6a382b',0,0,0,.712,.629,.082))});
- for(let i of [-1,1]){
+ if(bird||dragon){
+  for(let j=0;j<3;j++){
+   group(mat(0,2.311-j*.108,-.13-j*.21,-.36,0,bird?(j-1)*.59:0),()=>{
+    ball(bird?'4378dc':'a453e0',0,.102,0,.095,.233,.145)
+   })
+  }
+ }
+ if(!bird&&!frog&&kind!=='rabbit'&&!dragon)ball(milk,0,1.483,.52,.417,.257,.193,.19);
+ if(!frog)group(mat(0,1.896,0,PI/2-.14),()=>hoop('6a382b',0,0,0,.712,.629,.082));
+ function eye(size=1){
+  ball(ink,0,0,0,.069*size,.102*size,.038,.06);
+  ball(white,-.015,.04,.035,.022*size)
+ }
+ for(const i of sides){
   ball('723732',i*.748,1.76,-.01,.107,.238,.204);
   ball(gold,i*.804,1.765,-.01,.094,.185,.171,.68);
-  group(mat(i*.306,1.605,.622,0,i*.355),()=>{
-   ball(ink,0,0,0,.069,.102,.038,.06);
-   ball(white,-.015,.04,.035,.022);
+  if(frog){
+   group(mat(i*.373,2.086,.254,0,i*.174),()=>{
+    ball(f,0,0,0,.345,.36,.291);
+    hoop(gold,0,0,.183,.27,.27,.042,.86);
+    ball(milk,0,0,.194,.237,.237,.117);
+    group(mat(0,0,.306),()=>eye(1.54))
+   });
+   ball('ff9997',i*.479,1.629,.548,.118,.071,.042);
+   ball('36855a',i*.08,1.729,.683,.026,.035,.017);
+   continue
+  }
+  const patch=kind==='panda'||kind==='puppy'&&i===1;
+  group(mat(i*.306,1.605,bird?.697:patch?.672:.622,0,i*.355),()=>{
+   if(kind==='panda')ball('594966',0,0,-.015,.106,.14,.025);
+   eye();
    ball('ff96a1',i*.135,-.127,-.057,.117,.064,.032,.15)
   });
   group(mat(i*.303,2.081,.448,-.48,i*.379,-i*.09),()=>{
@@ -189,21 +259,45 @@ function animal(id){
    ball('a5efff',-.076,.085,.154,.077,.034,.014)
   })
  }
+ if(frog){
+  hoop('384742',0,1.564,.653,.219,.102,.017,.1,PI,T,20);return
+ }
  ball(gold,0,2.104,.536,.102,.045,.054);
- ball('64302e',0,1.548,.699,.045,.03,.027);
- for(let i of [-1,1])hoop(ink,i*.057,1.513,.698,.057,.05,.012,.1,PI,2*PI,13)
+ if(bird){
+  ball('ed7223',0,1.424,.733,.156,.069,.119);
+  ball(gold,0,1.495,.739,.196,.095,.144);return
+ }
+ if(dragon){
+  ball('b9ffe0',0,1.439,.606,.361,.218,.198);
+  for(const i of sides)ball('216580',i*.11,1.5,.791,.032,.042,.02);
+  hoop(ink,0,1.394,.789,.114,.055,.012,.1,PI,T,16);return
+ }
+ if(kind==='chipmunk')for(const i of sides)ball(white,i*.036,1.409,.711,.034,.061,.028);
+ if(kind==='puppy')ball('ff6483',0,1.406,.707,.069,.086,.031);
+ const nose=kind==='puppy'||kind==='fox'||kind==='panda';
+ ball(nose?ink:'64302e',0,1.548,.707,nose?.086:.046,nose?.054:.032,.038);
+ for(const i of sides)hoop(ink,i*.057,1.513,.716,.057,.05,.012,.1,PI,T,13)
 }
-const bodies=colors.map((_,i)=>build(()=>airframe(i),i<3?1:.5)),pilots=colors.map((_,i)=>build(()=>animal(i),i<3?1:.5)),prop=build(propeller);
-const scarfs=colors.slice(0,3).map((_,i)=>build(()=>{
- for(let j=0;j<2;j++)group(mat(0,1.1,-.36,.29+j*.28,.28+j*.19),()=>ball(['fb3045','ffaf17','ff5082'][i],0,0,-.72,.172,.067,.989))
-}));
-const rivals=colors.map((_,i)=>build(()=>{
- airframe(i); group(mat(0,0,-.18),()=>animal(i))
-},.39));
+// Only build full-detail aircraft for pilots seen up close.
+const prop=build(propeller),hangar=[],rivals=[];
+function pilotMesh(id){
+ const parts=hangar[id]??={};
+ return parts.pilot??=build(()=>animal(id))
+}
+function rivalMesh(id){
+ return rivals[id]??=build(()=>{
+  airframe(id);group(mat(0,0,-.18),()=>animal(id))
+ },.39)
+}
 function plane(id,m,time,show=false,boost=false){
- draw(bodies[id],m);draw(pilots[id],mul(m,mat(0,.018*sin(time*3),-.18,0,show?.39+sin(time*1.3)*.08:0,show?.055*sin(time*2):0)));
+ const pilot=pilotMesh(id),parts=hangar[id];
+ parts.body??=build(()=>airframe(id));
+ parts.scarf??=build(()=>{
+  for(let j=0;j<2;j++)group(mat(0,1.1,-.36,.29+j*.28,.28+j*.19),()=>ball(CloudRace.pilots[id].scarf,0,0,-.72,.172,.067,.989))
+ });
+ draw(parts.body,m);draw(pilot,mul(m,mat(0,.018*sin(time*3),-.18,0,show?.39+sin(time*1.3)*.08:0,show?.055*sin(time*2):0)));
  draw(prop,mul(m,mat(0,0,0,0,0,time*(show?4.8:24))));
- draw(scarfs[id%3],mul(m,mat(0,0,0,.087*sin(time*(boost?21:10)))))
+ draw(parts.scarf,mul(m,mat(0,0,0,.087*sin(time*(boost?21:10)))))
 }
 
 function island(mill){
@@ -324,3 +418,28 @@ function lobby(t,id,turn){
 }
 addEventListener('resize',resize);
 
+
+// Draw all portraits into the existing GL buffer in one pass, then restore the sky view.
+function portraits(canvases){
+ const world=$('world'),cols=5,rows=Math.ceil(canvases.length/cols);
+ const size=Math.min(224,Math.floor(world.width/cols),Math.floor(world.height/rows));
+ if(size<1)return;
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform4f(uLens,6.65,6.65,0,-.16);gl.uniform1f(uFog,500);
+ const atlas=document.createElement('canvas');
+ atlas.width=cols*size;atlas.height=rows*size;
+ try{
+  canvases.forEach((_,i)=>{
+   gl.viewport(i%cols*size,world.height-(1+Math.floor(i/cols))*size,size,size);
+   draw(pilotMesh(i),mat(0,-1.72,-7.6,.045,-.16,0))
+  });
+  atlas.getContext('2d').drawImage(world,0,0,atlas.width,atlas.height,0,0,atlas.width,atlas.height);
+  canvases.forEach((canvas,i)=>{
+   canvas.width=canvas.height=size;
+   canvas.getContext('2d').drawImage(atlas,i%cols*size,Math.floor(i/cols)*size,size,size,0,0,size,size)
+  })
+ }finally{
+  gl.viewport(0,0,world.width,world.height);
+  lobby(clock,id,turn)
+ }
+}

@@ -14,14 +14,24 @@ function buildGuide(){
 }
 function itemHud(){
  const p=player,w=p.warning,button=$('item');
- let status=p.ttl>0?p.note:'';
+ let status=p.ttl>0?p.note:'',danger=!!p.impact;
+ const segment=Math.floor(p.z/step+.5);
+ const eta=((segment+.5)*step-p.z)/Math.max(16,p.v);
+ const obstacle=course.bumper(segment,game.elapsed+eta);
+ if(obstacle){
+  const near=Math.hypot(obstacle.x-p.x,obstacle.y-p.y)<4.5;
+  const dodge=obstacle.y>0?'아래로 피하세요 ↓':'위로 피하세요 ↑';
+  status='이동 범퍼 · '+(near?dodge:'빨간 표식을 피하세요!');danger=near
+ }else if(mapId===1&&p.z/step%12>=4.8&&p.z/step%12<6.3){
+  status='오른쪽 180° 헤어핀 ↷'
+ }else if(!status&&route.moving[p.next%lapSize])status='이동 링 · 화살표를 따라가세요';
  if(w){
   let tip=p.item==='feather'?'깃털 사용!':p.item==='mirror'?'거울 사용!':!w.axis?({lift:'하강하세요!',mini:'링 축소 예고',frost:'날개 결빙 예고',eclipse:'가속 중단 예고'})[w.kind]:escaped(p,w)?'위치 유지!':w.kind==='rain'?'좌우로 피하세요!':'위아래로 피하세요!';
   status=itemInfo[w.kind].name+' · '+tip+' '+w.time.toFixed(1)
  }
  $('threat').textContent=status;$('threat').hidden=!status;
- $('threat').classList.toggle('danger',!!w&&!escaped(p,w));
- const active=[['ward','순풍 깃털'],['mirror','거울 구름'],['blackout','가속 중단'],['slow','감속'],['frost','날개 결빙'],['lift','하강하세요!'],['mini','링 축소'],['comet','별빛 항로']].filter(([k])=>p[k]>0);
+ $('threat').classList.toggle('danger',w?!escaped(p,w):danger);
+ const active=[['impact','충돌 감속'],['ward','순풍 깃털'],['mirror','거울 구름'],['blackout','가속 중단'],['slow','감속'],['frost','날개 결빙'],['lift','하강하세요!'],['mini','링 축소'],['comet','별빛 항로']].filter(([k])=>p[k]>0);
  $('weatherTime').hidden=!active.length;
  $('weatherTime').textContent=active.map(([k,n])=>n+' '+p[k].toFixed(1)+'초').join(' · ');
  $('boost').classList.toggle('eclipsed',!!p.blackout);

@@ -1,9 +1,9 @@
 const vm=require('node:vm'),fs=require('node:fs'),test=require('node:test'),assert=require('node:assert/strict');
 const html=fs.readFileSync('build/CloudDash.html','utf8');
 function runtime(){
- let gl=new Proxy({},{get:()=>()=>gl}),els={},el=()=>({dataset:{},setAttribute(){},getContext:()=>gl,style:{},focus(){},classList:{toggle(){}},children:[],firstElementChild:{style:{}}});
+ let gl=new Proxy({},{get:()=>()=>gl}),els={},el=()=>({dataset:{},append(child){this.children.push(child)},showModal(){this.open=true},close(){this.open=false},setAttribute(k,v){this[k]=v},getContext:()=>gl,style:{},focus(){},classList:{toggle(){}},children:[],firstElementChild:{style:{}}});
  const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(a=>a[1]);assert.equal(new Set(ids).size,ids.length);
- const document={getElementById:id=>{assert(ids.includes(id),id);return els[id]??=el()},querySelector:el,addEventListener(){}};
+ const document={createElement:el,getElementById:id=>{assert(ids.includes(id),id);return els[id]??=el()},querySelector:el,addEventListener(){}};
  const events={};
  const ctx=vm.createContext({document,console,assert,window:{},events,addEventListener(key,f){events[key]=f},requestAnimationFrame(){},performance,innerWidth:1366,innerHeight:768,devicePixelRatio:1});
  for(const [,source] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(source,ctx);
@@ -136,4 +136,47 @@ test('navigating away releases the room and clears the reconnect token',()=>{
  assert.equal(a.sent.at(-1).op,'leave');assert.equal(run('oldSession.token'),null);
  assert.equal(run('network'),null);assert.equal(run('guestName'),'');
  assert.equal(intervals.size,0);assert.equal(timeouts.size,0)
+});
+
+test('ten unique pilots, portraits, arrow wrap, local and online seats',()=>{
+ const {run,sockets}=online('https://game.test');
+ run(`
+ home();
+ const specs=CloudRace.pilots;
+ assert.equal(specs.length,10);
+ for(const key of ['kind','species','name','plane'])assert.equal(new Set(specs.map(p=>String(p[key]))).size,10);
+ const arrow=code=>events.keydown({code,preventDefault(){}});
+ arrow('ArrowLeft');assert.equal(id,9);arrow('ArrowRight');assert.equal(id,0);
+ for(let i=0;i<10;i++){
+  $('pilot').onclick();
+  assert.equal($('roster').open,true);
+  const list=$('pilotGrid').children;
+  assert.equal(list.length,10);assert.equal(list[id]['aria-pressed'],'true');
+  assert(list[i].children[0].width>0);
+  const old=id;arrow('ArrowRight');assert.equal(id,old);
+  list[i].onclick();assert.equal($('roster').open,false);
+  assert.equal(id,i);assert.equal($('name').textContent,names[i]);
+  lobby(1,id,0);startRace();assert.equal(player.id,i);assert.equal(player.name,'비행사');
+  crew.forEach((r,k)=>assert.equal(r.id,(i+k)%10));
+  assert.ok(pilotMesh(i).count>0&&rivalMesh(i).count>0);raceView();home()
+ }
+ $('multi').onclick();$('create').onclick()
+ `);
+ sockets[0].open();assert.equal(sockets[0].sent[0].id,9)
+});
+
+test('course stays closed and renders both laps with motion and obstacles',()=>{
+ vm.runInContext(`
+ $('nickname').value='구름';$('guestForm').onsubmit({preventDefault(){}});
+ for(let i=0;i<4;i++){
+  setCourse(i);startRace();game.elapsed=8;game.countdown=0;
+  assert(Math.hypot(...spine.at(-1))<1e-6);
+  for(const lap of [0,24])for(const [n] of route.bumpers){
+   player.z=(lap+n+.13)*step;player.next=lap+n+1;raceView();hud();
+   assert.match($('threat').textContent,/범퍼/);
+   assert(hint.every(Number.isFinite))
+  }
+  home()
+ }
+ `,runtime())
 });

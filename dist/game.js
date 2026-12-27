@@ -2,7 +2,7 @@
 const fmt=t=>[Math.floor(t/60),Math.floor(t%60),Math.floor((t*100)%100)].map(n=>('0'+n).slice(-2)).join(':').replace(/:(\d\d)$/,'.$1');
 let id=0,state='menu',previousState,turn=0,sound=true,context,engine,gain,best=0,clock=0,lastFrame=0,keys={},stickX=0,stickY=0,stickId,holding=false;
 let player,foes,countdown,raceTime,ringIndex,rank,boosting,noteTime,particles=[],boostFlash=0;
-const fx=$('fx').getContext('2d'),dot=$('dots').children;
+const fx=$('fx').getContext('2d');
 // Session data lives only in this document. Never put aliases in a URL.
 let guestName='';
 const bestByMap=new Map();
@@ -90,10 +90,30 @@ function audioFrame(){
 }
 function choose(dir){
  if(state!=='menu')return;
- id=(id+dir+3)%3;turn=dir*.56;
- $('name').textContent=names[id];Array.from(dot).forEach((el,i)=>el.classList.toggle('active',i===id));
+ id=(id+dir+names.length)%names.length;turn=Math.sign(dir)*.56;
+ $('name').textContent=names[id];
+ $('pilotIndex').textContent=CloudRace.pilots[id].species+'  '+(id+1)+' / '+names.length;
+ $('pilot').setAttribute('aria-label',names[id]+' '+$('pilotIndex').textContent+' · 조종사 선택');
  if(dir){initSound();beep(452,.14,772)}
 }
+$('pilot').onclick=()=>{
+ if(state!=='menu')return;
+ const grid=$('pilotGrid'),dialog=$('roster');
+ if(!grid.children.length){
+  const canvases=CloudRace.pilots.map(({name,species},i)=>{
+   const button=document.createElement('button'),face=document.createElement('canvas');
+   button.append(face);
+   const label=document.createElement('span'),detail=document.createElement('small');
+   label.textContent=name;detail.textContent=species;
+   label.append(detail);button.append(label);grid.append(button);
+   button.onclick=()=>{choose(i-id);dialog.close()};
+   return face
+  });
+  portraits(canvases)
+ }
+ Array.from(grid.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===id)));
+ dialog.showModal();grid.children[id].focus()
+};
 function clearInputs(){
  keys={};holding=false;stickId=undefined;stickX=stickY=0;$('stick').firstElementChild.style.transform=''
 }
@@ -240,15 +260,22 @@ function raceView(){
  const p=display(focus),ringIndex=p.next,view=viewFrom(p),{inv,bank,cam,height,fy}=view;
  lens(fy,0,.102,221);
  function frame(z){return mul(inv,curve(z))}
- scenery(p,view);hint=null;tags=[];
+ const time=courseTime();
+ scenery(p,view,time);drawCourseFeatures(p,frame,time);hint=null;tags=[];
  for(let j=Math.max(1,ringIndex-1);j<=Math.min(ringCount,ringIndex+4);j++){
   let z=j*step;if(z<p.z-1.8)continue;let m=frame(z);
   if(j%lapSize===0)draw(finishGate,m);
-  let near=nearestGate(p,j);
-  for(let g of choices(j)){
+  let near=course.nearestGate(p,j,time);
+  for(let g of course.choices(j,time)){
    let base=mul(m,mat(g.x,g.y,0,0,0,0,ringScale(p))),done=j===ringIndex-1?p.passed:null;
    let mesh=done?g.kind===done?gates[1]:gates[2]:g.kind==='item'?itemGate:g.kind==='turbo'?turboGate:gates[0];
    draw(mesh,base);
+   const motion=route.moving[j%lapSize];
+   if(!done&&motion){
+    const [dx,dy,speed]=motion,phase=time*speed+j;
+    const axis=dx&&dy?Math.atan2(-dy*sin(phase),dx*cos(phase)):dx?0:PI/2;
+    draw(motionArrows,mul(base,mat(0,0,0,0,0,axis)))
+   }
    if(!done&&g.kind==='item'&&z-p.z>3)draw(capsule,mul(base,mat(0,.22*sin(clock*3),0,0,.42*sin(clock*2),.21*sin(clock*2.44),clamp((z-p.z-3)/11,.015,1))));
    if(j===ringIndex&&g.kind===near.kind){
     hint=[base[12]*fy/ratio/-base[14],base[13]*fy/base[14]-.102]
@@ -264,9 +291,9 @@ function raceView(){
    const q=mul(frame(f.z),mat(f.x,f.y+3.45,0));
    if(q[14]<-2)tags.push({text:safeName(f.name),team:f.team,x:W/2-H/2*fy*q[12]/q[14],y:H/2*(.898+fy*q[13]/q[14])})
   }
-  draw(rivals[f.id],mul(frame(f.z),mat(f.x,f.y,0,.055+(f.dy||0)*.017,PI-(f.dx||0)*.02,-(f.dx||0)*.035+(f.slow?sin(clock*15)*.54:0),.73)))
+  draw(rivalMesh(f.id),mul(frame(f.z),mat(f.x,f.y,0,.055+(f.dy||0)*.017,PI-(f.dx||0)*.02,-(f.dx||0)*.035+(f.slow?sin(clock*15)*.54:0),.73)))
  }
- plane(p.id,mat(0,-height+.066*sin(clock*3.4),-cam,.089+p.dy*.0175,PI-p.dx*.015,-p.dx*.033-bank*1.92+(p.slow&&p.weather==='wake'?.39*sin(clock*16):0),.81),clock,false,boosting);
+ plane(p.id,mat(0,-height+.066*sin(clock*3.4),-cam,.089+p.dy*.0175,PI-p.dx*.015,-p.dx*.033-bank*1.92+(p.impact?.32*p.impact*sin(clock*26):p.slow&&p.weather==='wake'?.39*sin(clock*16):0),.81),clock,false,boosting);
  drawItems(frame,p)
 }
 function effects(dt){
@@ -348,6 +375,7 @@ $('fullScreen').onclick=async()=>{
 };
 $('pause').onclick=pause;$('ok').onclick=accept;$('back').onclick=home;
 addEventListener('keydown',e=>{
+ if($('roster').open)return;
  let code=e.code;
  if(state==='guest'){
   if(code==='Escape'&&!e.isComposing&&!composing)leaveGuest();
@@ -389,7 +417,8 @@ boost.onpointerdown=e=>{holding=true;boost.setPointerCapture(e.pointerId)};
 boost.onlostpointercapture=()=>holding=false;
 // Clear the session even when a browser parks this page in its back/forward cache.
 addEventListener('pagehide',()=>{
- home();guestName='';best=0;bestByMap.clear();composing=false;
+ if($('roster').open)$('roster').close();
+ home();id=0;choose(0);guestName='';best=0;bestByMap.clear();composing=false;
  $('aliasLabel').textContent='';$('editAlias').setAttribute('aria-label','닉네임 변경');
  state='guest';$('nickname').value='';$('cancelAlias').hidden=true;layout()
 });

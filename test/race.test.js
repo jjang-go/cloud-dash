@@ -59,3 +59,46 @@ test('a later arrival wins on points and a tie favors more gates',()=>{
  const a=Array.from({length:4},(_,i)=>({slot:i,place:i+1,team:i%2,hits:[10,20,48,0][i],center:0,chains:0,actions:0}));
  let p=Race.podium(a,false);assert.deepEqual(p.rows.map(r=>r.slot),[2,1,0,3]);a[3].place=0;assert.equal(Race.podium(a,false),null)
 });
+
+test('both canyon hairpins reverse the heading by 180 degrees',()=>{
+ const yaw=i=>Race.routes[1].yaw(i*Math.PI/12);
+ for(const i of [6,18,30,42]){
+  assert(Math.abs(yaw(i+4)-yaw(i)-Math.PI)<1e-9);
+  for(let j=0;j<40;j++)assert(yaw(i+(j+1)/10)>yaw(i+j/10))
+ }
+});
+test('moving rings use race time for visual targets, points and misses on both laps',()=>{
+ for(let map=0;map<4;map++){
+  const course=Race.path(map),g=Race.create({map,slots:people}),p=g.state.crew[0];
+  for(const key in course.route.moving)for(const lap of [0,24]){
+   const i=Number(key)+lap,[dx,dy,speed]=course.route.moving[key];
+   const [cx,cy]=course.route.line[key];
+   assert(Math.abs(cx)+dx<=16&&Math.abs(cy)+dy<=11);
+   assert.equal(course.choices(i).length,1);
+   g.state.elapsed=(2*Math.PI*9-i+(dx?Math.PI/2:0))/speed;
+   const [x,y]=course.gateAt(i,0,g.state.elapsed);
+   assert(Math.abs(x)<=16&&Math.abs(y)<=11);
+   const [tx,ty]=course.courseAt(i*course.step,0,g.state.elapsed);
+   assert(Math.hypot(tx-x,ty-y)<1e-8);
+   const before=p.center;
+   Object.assign(p,{next:i,x,y});g.cross(p);assert.equal(p.center,before+1);
+   p.next=i;g.state.elapsed+=Math.PI/speed;g.cross(p);
+   assert.equal(p.passed,'miss')
+  }
+ }
+});
+test('each moving bumper can be hit or dodged at boost speed, and only hits once',()=>{
+ for(let map=0;map<4;map++){
+  const course=Race.path(map);
+  for(const [i] of course.route.bumpers)for(const lap of [0,24])for(const hit of [true,false]){
+   const g=Race.create({map,slots:people}),p=g.state.crew[0];
+   const seconds=12,ob=course.bumper(i+lap,seconds);
+   assert.notDeepEqual(ob,course.bumper(i+lap,seconds+.5));
+   Object.assign(g.state,{elapsed:seconds,countdown:0});
+   Object.assign(p,{x:ob.x,y:hit?ob.y:ob.y>0?-10:10,z:ob.z-.25,next:i+lap+1,v:49,combo:3});
+   g.tick(1/60,[{boost:true}]);
+   assert.equal(p.impact,hit?.95:0);assert.equal(p.combo,hit?0:3);assert.equal(p.boost,!hit);
+   g.tick(1/60,[{boost:true}]);assert(p.impact<.95);assert.equal(p.v<49,hit)
+  }
+ }
+});

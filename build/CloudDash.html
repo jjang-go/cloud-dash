@@ -33,11 +33,33 @@ header{position:fixed;top:max(3.4vh,env(safe-area-inset-top));left:3%;right:3%;d
 #selector button{font-size:.86em}
 .prev:before,.next:before{content:"";width:.42em;height:.42em;transform:rotate(45deg);border:solid currentColor;border-width:0 0 .16em .16em;border-radius:2px;margin-left:.13em}
 .next:before{transform:rotate(225deg);margin-left:-.13em}
-#pilot{text-align:center;min-width:3.4em}
-#name{font-size:1.2em;letter-spacing:-.03em;color:white;-webkit-text-stroke:.205em var(--navy);paint-order:stroke fill;text-shadow:0 .12em 0 #10356b}
-#dots{display:flex;gap:.23em;justify-content:center;margin-top:.44em}
-#dots i{background:white;border:.08em solid var(--navy);border-radius:1em;width:.41em;height:.41em}
-#dots .active{background:#ffdc29;width:.93em}
+#pilot{display:grid;gap:.28em;justify-items:center;padding:.15em .45em;background:none;min-width:7em}
+#name{font-size:1.33em;letter-spacing:-.03em;color:white;-webkit-text-stroke:.205em var(--navy);paint-order:stroke fill;text-shadow:0 .12em 0 #10356b}
+#pilotIndex{display:flex;align-items:center;gap:.45em;background:#123969eb;color:white;border-radius:2em;font-size:max(12px,.6em);padding:.24em .84em;white-space:nowrap}
+#pilotIndex:before{content:"";width:.76em;height:.76em;background:linear-gradient(#ffdb36 0 0) 0 0/43% 43% space}
+#roster{width:min(740px,94vw);padding:clamp(12px,2.5vw,26px);color:var(--navy);background:#f5fcff;border:4px solid;border-radius:26px;box-shadow:0 6px var(--navy);max-height:92dvh;touch-action:pan-y}
+#roster::backdrop{background:#072757a6;backdrop-filter:blur(6px)}
+#roster form{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+#roster h2{font-size:clamp(18px,3vw,24px);margin:0}
+#roster form button{background:#dfedfc;border-radius:50%;font:700 24px Arial;width:36px;height:36px}
+#pilotGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(6px,1vw,13px)}
+#pilotGrid button{position:relative;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:3px;background:linear-gradient(#e4f7ff,#c6edff 63%,white 63%);border:2px solid #b2d8f1;border-radius:16px;padding:0 0 7px;font-size:clamp(14px,2vw,18px);touch-action:pan-y}
+#pilotGrid canvas{width:100%;max-width:115px;aspect-ratio:1;display:block}
+#pilotGrid small{display:block;color:#446080;font-size:12px}
+#pilotGrid [aria-pressed=true]{background:linear-gradient(#fff6aa,#ffda4b 63%,#fff8df 63%);border-color:#ec9600}
+#pilotGrid [aria-pressed=true]:after{content:"✓";position:absolute;top:3px;right:3px;color:white;background:#154784;border-radius:50%;width:1.4em;line-height:1.4em}
+#roster button:focus-visible{outline:3px solid #1765cf;outline-offset:1px}
+@media(max-width:540px) and (orientation:portrait){
+ #pilotGrid{grid-template-columns:repeat(2,1fr)}
+ #pilotGrid button{grid-template-columns:54% 46%;align-items:center;padding:0 5px;gap:0;background:#def4ff}
+ #pilotGrid canvas{max-width:14dvh}
+ #pilotGrid [aria-pressed=true]{background:#ffe889}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #pilotGrid canvas{max-width:21dvh}
+ #roster form{margin-bottom:6px}
+ #pilotGrid small{display:none}
+}
 #overlay,#error{background:#08285f6b;backdrop-filter:blur(6px);display:grid;place-items:center;z-index:4}
 #panel,#error{padding:clamp(20px,4vh,44px);border-radius:32px;border:4px solid var(--navy);box-shadow:0 7px var(--navy);background:#f8fcff;text-align:center;width:min(90vw,425px);max-height:92dvh;overflow:auto;touch-action:pan-y}
 #panel h1{font-size:2rem;margin:0 0 .68em;letter-spacing:-.05em}
@@ -398,8 +420,12 @@ header{position:fixed;top:max(3.4vh,env(safe-area-inset-top));left:3%;right:3%;d
 <button class="primary" id="start"><svg><use href="#check"/></svg>레이스 시작</button>
 <button id="multi">친구와 비행 <span>2~4인</span></button></div>
 </section>
-<div id="selector"><button class="circle prev" aria-label="이전 조종사"></button><div id="pilot" aria-live="polite"><strong id="name">루루</strong><div id="dots"><i></i><i></i><i></i></div></div><button class="circle next" aria-label="다음 조종사"></button></div>
+<div id="selector"><button class="circle prev" aria-label="이전 조종사"></button><button id="pilot" aria-haspopup="dialog" aria-live="polite"><strong id="name">루루</strong><span id="pilotIndex"></span></button><button class="circle next" aria-label="다음 조종사"></button></div>
 </main>
+<dialog id="roster" aria-labelledby="rosterTitle">
+<form method="dialog"><h2 id="rosterTitle">조종사 선택</h2><button aria-label="닫기">×</button></form>
+<div id="pilotGrid"></div>
+</dialog>
 <div id="hud" hidden>
 <div id="standing"><strong id="rank">4</strong> / 4</div>
 <span id="score"></span><div id="topStats"><span id="lap">LAP 1/2</span><b id="timer">00:00.00</b></div>
@@ -421,8 +447,9 @@ header{position:fixed;top:max(3.4vh,env(safe-area-inset-top));left:3%;right:3%;d
 <div><b>상승 · 하강</b><span>↑ ↓ &nbsp; / &nbsp; W S</span></div>
 <div><b>부스터 · 아이템</b><span>Space · E</span></div>
 <div><b>일시 정지</b><span>Esc</span></div>
-<p>메뉴에서 ↑ ↓로 맵을, ← →로 조종사를 골라요. 두 바퀴를 모두 완주하면 종합 점수로 승부해요.</p>
+<p>메뉴에서 ↑ ↓로 맵을, ← → 또는 이름 버튼으로 조종사를 골라요. 두 바퀴를 모두 완주하면 종합 점수로 승부해요.</p>
 <p class="touch">왼쪽 패드로 조종하고 번개 버튼으로 가속해요. 아이템을 눌러 사용하세요.</p>
+<p>화살표가 붙은 링은 움직여요. 빨간 느낌표 범퍼에 닿으면 0.95초간 감속하고 연속 기록이 끊겨요. 벚꽃 계곡에서는 노란 표지판을 따라 크게 돌아요.</p>
 <p>황금 링은 부스터 충전, 보라색 링은 빈 슬롯에 아이템 지급, 하늘색 링은 즉시 가속이에요. 갈림길에서는 한쪽만 통과해도 돼요.</p>
 <p>도착 순서대로 500·400·320·250점, 링마다 10점, 중앙 통과 시 3점 추가, 4연속마다 10점이에요. 방해·방어·회피 성공은 한 번에 10점씩 최대 60점이에요.</p><p>팀전은 두 명의 점수를 합산해요. 같은 팀끼리는 방해할 수 없어요. 경기 중 순위는 비행 거리 기준이에요.</p><p>아이템은 링을 지날 때의 순위에 따라 달라져요. 시작 화면의 깃털 버튼에서 효과와 확률을 확인하세요.</p></div>
 <section id="book" hidden>
@@ -447,18 +474,48 @@ header{position:fixed;top:max(3.4vh,env(safe-area-inset-top));left:3%;right:3%;d
 'use strict';
 const CloudRace=(()=>{
 const {sin,cos,abs}=Math,T=Math.PI*2,PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const names=['루루','모카','치즈','호두','하늘'];
+// Array positions are stable pilot IDs on the wire. Append new pilots at the end.
+const pilots=[
+ {name:'루루',species:'토끼',kind:'rabbit',fur:'fff9ee',scarf:'fa3445',plane:['ff3345','b61437','ffe055']},
+ {name:'모카',species:'곰',kind:'bear',fur:'cc773b',scarf:'ffb11b',plane:['16bbba','097798','ffad35']},
+ {name:'치즈',species:'고양이',kind:'cat',fur:'ffb44a',scarf:'ff6688',plane:['9761ff','5d35ad','ff88b1']},
+ {name:'호두',species:'다람쥐',kind:'chipmunk',fur:'ca6838',scarf:'14dfd0',plane:['ff9326','e64820','48edec']},
+ {name:'하늘',species:'펭귄',kind:'penguin',fur:'244486',scarf:'ff5572',plane:['408bff','2640a1','fd5e82']},
+ {name:'로지',species:'여우',kind:'fox',fur:'ff642b',scarf:'6946cc',plane:['ff548f','b92364','ffce54']},
+ {name:'콩이',species:'개구리',kind:'frog',fur:'80dc56',scarf:'ff8033',plane:['68cb32','14864a','fff055']},
+ {name:'보리',species:'강아지',kind:'puppy',fur:'ffdf9d',scarf:'3983ff',plane:['ffcd1c','ec7924','4b8afa']},
+ {name:'설이',species:'판다',kind:'panda',fur:'fffaf5',scarf:'ff4565',plane:['334472','152249','2eeace']},
+ {name:'별이',species:'아기 용',kind:'dragon',fur:'47dcc5',scarf:'f458ab',plane:['50e5e3','1670bd','ef67ce']}
+];
+const names=pilots.map(p=>p.name);
+// Two identical half-laps with opposite headings keep the track closed.
+function canyonYaw(t){
+ const gates=t*12/PI,half=Math.floor(gates/12),j=gates-half*12;
+ const u=clamp((j-6)/4,0,1);
+ return half*PI+(j<6?.32*sin(j*PI/3):PI*u-.275*sin(T*u))
+}
+// Motion is evaluated from race seconds, independent of screen refresh and local clocks.
+// Moving rings use [horizontal amplitude, vertical amplitude, angular speed].
+// Bumpers use [gate interval, center X, center Y, X travel, Y travel, angular speed].
 const routes=[
- {name:'구름 풍차섬',desc:'넓은 커브와 바람길',colors:['248df9','50cbff','97eaff','d8faff','a2dffd','75c8fc'],fog:[.72,.917,1],rail:'2bd9fc',step:45,
+ {name:'구름 풍차섬',desc:'넓은 커브와 좌우 이동 링',colors:['248df9','50cbff','97eaff','d8faff','a2dffd','75c8fc'],fog:[.72,.917,1],rail:'2bd9fc',step:45,
+  moving:{4:[4,0,1.4],8:[0,4,1.3],13:[5,0,1.55],18:[4,0,1.5],22:[5,0,1.4]},
+  bumpers:[[5,-6,1,7,0,1.55],[12,5,2,9,0,1.45],[19,6,1,0,6,1.6]],
   yaw:t=>t+.51*sin(2*t)-.21*sin(4*t),pitch:t=>.265*sin(3*t)-.09*sin(t),
   line:[[0,0],[0,0],[5,2],[10,5],[4,7],[-4,4],[-9,-2],[-5,-6],[1,-4],[0,0],[0,0],[0,0],[2,1],[10,5],[10,0],[2,-5],[-6,-6],[-10,0],[-4,6],[4,7],[9,1],[6,-5],[-3,-4],[-6,1]],fork:9},
- {name:'벚꽃 계곡',desc:'붉은 다리와 연속 S자',colors:['8154c9','e790cf','ffbeaa','ffedbe','ffc2b5','dc8cb8'],fog:[1,.77,.78],rail:'ff658e',step:43,
-  yaw:t=>t+.34*sin(4*t)-.323*sin(6*t),pitch:t=>.20*sin(5*t)+.125*sin(t),
+ {name:'벚꽃 계곡',desc:'180° 헤어핀과 꽃잎 범퍼',colors:['8154c9','e790cf','ffbeaa','ffedbe','ffc2b5','dc8cb8'],fog:[1,.77,.78],rail:'ff658e',step:43,
+  moving:{3:[4,0,1.65],7:[0,4,1.45],10:[5,0,1.7],14:[4,0,1.6],19:[0,4,1.75],22:[4,0,1.6]},
+  bumpers:[[4,0,-3,0,7,1.6],[8,-6,0,9,0,1.6],[13,-4,1,7,0,1.8],[20,6,-3,0,7,1.85]],
+  yaw:canyonYaw,pitch:t=>.20*sin(5*t)+.125*sin(t),
   line:[[0,0],[1,0],[-7,4],[-11,1],[-4,-5],[5,-4],[11,1],[3,6],[-6,3],[-10,-4],[-2,-6],[6,0],[8,6],[0,3],[-8,-1],[-4,-6],[0,0],[0,0],[0,0],[2,1],[10,-4],[3,-7],[-7,-3],[-9,4]],fork:16},
- {name:'오로라 빙하',desc:'얼음 동굴과 급강하',colors:['16185a','245299','447cd2','a2dfef','78aedf','6f65ba'],fog:[.37,.58,.85],rail:'4dffee',step:48,
+ {name:'오로라 빙하',desc:'급강하와 상하 이동 링',colors:['16185a','245299','447cd2','a2dfef','78aedf','6f65ba'],fog:[.37,.58,.85],rail:'4dffee',step:48,
+  moving:{3:[0,3,1.6],5:[3,0,1.65],10:[0,5,1.5],11:[0,4,1.7],16:[0,4,1.8],18:[4,0,1.5],22:[0,5,1.6]},
+  bumpers:[[3,7,3,0,7,1.55],[9,7,3,8,0,1.8],[12,-6,-1,0,8,1.7],[16,-3,3,0,8,1.65],[21,7,1,9,0,1.6]],
   yaw:t=>t-.43*sin(2*t)+.23*sin(4*t),pitch:t=>.44*sin(3*t)-.24*sin(5*t),
   line:[[0,0],[0,0],[6,6],[10,8],[4,2],[-5,-5],[-10,-8],[-3,-3],[5,4],[10,8],[6,1],[0,-6],[-4,0],[0,0],[0,0],[0,0],[0,2],[-7,8],[-10,4],[-3,-3],[5,-8],[10,-2],[6,6],[-3,6]],fork:13},
- {name:'캔디 왕국',desc:'도넛 터널과 두 번의 갈림길',colors:['6c54ef','9b99ff','7de7ff','fff4fa','ffc2e5','faa2da'],fog:[1,.76,.91],rail:'ff5ca9',step:44,
+ {name:'캔디 왕국',desc:'두 갈림길과 회전 이동 링',colors:['6c54ef','9b99ff','7de7ff','fff4fa','ffc2e5','faa2da'],fog:[1,.76,.91],rail:'ff5ca9',step:44,
+  moving:{2:[4,3,1.45],4:[4,0,1.7],9:[5,3,1.4],11:[4,3,1.55],13:[4,2,1.6],15:[4,3,1.4],17:[4,3,1.45],21:[4,3,1.4],23:[4,2,1.7]},
+  bumpers:[[3,6,4,6,5,1.5],[9,-3,-3,8,5,1.4],[12,5,4,7,5,1.6],[15,-5,-2,7,5,1.7],[21,4,2,8,5,1.5]],
   yaw:t=>t+.39*sin(2*t)-.25*sin(6*t),pitch:t=>.30*sin(t)+.25*sin(5*t),
   line:[[0,0],[0,0],[-5,5],[3,7],[9,2],[2,-2],[0,0],[0,0],[0,0],[1,-1],[-7,-7],[-8,0],[1,7],[10,2],[4,-5],[-4,-6],[-7,0],[0,3],[0,0],[0,0],[0,0],[0,1],[8,6],[6,-2]],fork:6,fork2:18}
 ];
@@ -484,7 +541,7 @@ function rollWeather(position,random=Math.random()){
 const itemInfo=Object.fromEntries(weatherItems.map(i=>[i.id,i]));
 function path(mapId){
  const route=routes[mapId],step=route.step,finish=step*48;
- function choices(i){
+ function choices(i,time=0){
  let j=(i+lapSize)%lapSize,delta=j-(route.fork2&&j>=route.fork2?route.fork2:route.fork),flip=i>lapSize?-1:1;
  if(delta>=0&&delta<3){
   let x=[7,12,7][delta],y=[3,6,3][delta];if(route.fork2&&j>=route.fork2)flip*=-1;
@@ -492,23 +549,34 @@ function path(mapId){
  }
  let [x,y]=route.line[j],kind=j%3===1?'item':'normal';
  if(j===0)kind='normal';
+ const motion=route.moving[j];
+ if(motion){
+  const [dx,dy,speed]=motion,phase=time*speed+i;
+  x+=dx*sin(phase);y+=dy*cos(phase)
+ }
  return [{x:x*flip,y:y*(flip===1?1:-.89),kind}]
 }
-function selectGate(i,lane=0){
- const list=choices(i);return list[lane]||list[0]
+function selectGate(i,lane,time){
+ const list=choices(i,time);return list[lane]||list[0]
 }
-function gateAt(i,lane=0){const a=selectGate(i,lane);return [a.x,a.y]}
-function nearestGate(p,i){
- const list=choices(i);let best=Infinity,g;
+function gateAt(i,lane=0,time=0){const a=selectGate(i,lane,time);return [a.x,a.y]}
+function nearestGate(p,i,time=0){
+ const list=choices(i,time);let best=Infinity,g;
  for(let a of list){let d=Math.hypot(a.x-p.x,a.y-p.y);if(d<best){best=d;g=a}}
  return {...g,d:best}
 }
-function courseAt(z,lane=0){
- let i=Math.floor(z/step),a=selectGate(i,lane),b=selectGate(i+1,lane),t=(1-cos(PI*(z/step-i)))/2;
+function courseAt(z,lane=0,time=0){
+ let i=Math.floor(z/step),a=selectGate(i,lane,time),b=selectGate(i+1,lane,time),t=(1-cos(PI*(z/step-i)))/2;
  return [a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t]
 }
 
- return {route,step,finish,choices,nearestGate,courseAt,gateAt}
+ function bumper(i,time){
+  const spec=route.bumpers.find(b=>b[0]===i%lapSize);
+  if(!spec||i<0||i>=48)return null;
+  const [,x,y,dx,dy,speed]=spec,phase=time*speed+i,flip=i<lapSize?1:-1;
+  return {x:flip*(x+dx*sin(phase)),y:flip*(y+dy*cos(phase)),z:(i+.5)*step}
+ }
+ return {route,step,finish,choices,nearestGate,courseAt,gateAt,bumper}
 }
 const ringScale=r=>r.mini?.65:1;
 const escaped=(r,w)=>!!w.axis&&abs(r[w.axis]-w.origin)>=(w.kind==='rain'?5:4);
@@ -526,7 +594,7 @@ function podium(crew,teams){
  return {rows,scores,winner}
 }
 function create({map=0,teams=false,slots=[],random=Math.random}={}){
- const {route,step,finish,choices,nearestGate,courseAt}=path(map),lengthLap=finish/2;
+ const {route,step,finish,bumper,nearestGate,courseAt}=path(map),lengthLap=finish/2;
  const assignments=[];
  for(let i=0;i<4;i++){
   const blue=assignments.filter(v=>v===0).length;
@@ -534,10 +602,10 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
   assignments.push(!teams?-1:suggested===0||suggested===1?suggested:blue<=i-blue?0:1)
  }
  const crew=Array.from({length:4},(_,slot)=>{
-  const seat=slots[slot],id=seat?.id??((slots[0]?.id||0)+slot)%5;
+  const seat=slots[slot],id=seat?.id??((slots[0]?.id||0)+slot)%names.length;
   return {slot,id,name:seat?.name||names[id],bot:!seat,team:assignments[slot],
    x:[-3,3,-8,8][slot],y:0,z:0,dx:0,dy:0,v:0,energy:50,boost:false,
-   ward:0,mirror:0,comet:0,frost:0,lift:0,mini:0,slow:0,safe:0,blackout:0,shine:0,
+   ward:0,mirror:0,comet:0,frost:0,lift:0,mini:0,slow:0,impact:0,safe:0,blackout:0,shine:0,
    item:'',warning:null,weather:'',delay:0,burst:0,kick:0,rank:slot+1,
    place:0,time:0,next:1,hits:0,center:0,combo:0,chains:0,uses:0,actions:0,
    note:'',ttl:0,passed:'',fireId:0}
@@ -596,7 +664,7 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
   }
  }
  function cross(r){
-  const gate=nearestGate(r,r.next),scale=ringScale(r),hit=gate.d<=4.95*scale;
+  const gate=nearestGate(r,r.next,state.elapsed),scale=ringScale(r),hit=gate.d<=4.95*scale;
   r.passed=hit?gate.kind:'miss';r.next++;
   if(!hit){r.combo=0;return}
   r.hits++;r.combo++;r.kick=.46;
@@ -610,14 +678,14 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
   if(gate.kind==='turbo'){r.burst=Math.max(r.burst,1.68);tell(r,'가속 기류 진입!')}
  }
  function fly(r,input,dt){
-  for(let key of ['ttl','ward','mirror','frost','lift','mini','safe','slow','blackout','shine','kick','delay'])r[key]=Math.max(0,r[key]-dt);
+  for(let key of ['impact','ttl','ward','mirror','frost','lift','mini','safe','slow','blackout','shine','kick','delay'])r[key]=Math.max(0,r[key]-dt);
   if(r.comet){r.energy=Math.min(100,r.energy+12*Math.min(dt,r.comet));r.comet=Math.max(0,r.comet-dt)}
   if(r.warning&&(r.warning.time-=dt)<=0)resolve(r);
   let x=input?.x||0,y=input?.y||0,b=input?.boost,bot=r.bot||input?.auto;
-  const t=state.elapsed,slot=r.slot,g=nearestGate(r,r.next);
+  const t=state.elapsed,slot=r.slot,g=nearestGate(r,r.next,t);
   if(bot){
    const lane=Number((slot===1||slot===2)!==(r.z>=lengthLap));
-   const [cx,cy]=courseAt(r.z+step*(.29+.08*sin(t+slot)),lane);
+   const [cx,cy]=courseAt(r.z+step*(.29+.08*sin(t+slot)),lane,t+.28);
    const phase=slot*2.18+t*1.81;
    x=(cx+(4.15+slot*.35)*sin(phase)-r.x-r.dx*.11)*.24;
    y=(cy+3.25*cos(phase*.68)-r.y-r.dy*.11)*.28;
@@ -633,17 +701,32 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
    if(!x||bot)x=(g.x-r.x-r.dx*.12)*.23;
    if(!y||bot)y=(g.y-r.y-r.dy*.12)*.23
   }
-  r.boost=!!((b&&r.energy>0||r.burst)&&!r.slow&&!r.blackout);
+  const segment=Math.floor(r.z/step),distance=(segment+.5)*step-r.z;
+  if((bot||r.comet&&!input?.y)&&distance>0&&distance<step*.45){
+   const obstacle=bumper(segment,t+distance/Math.max(22,r.v));
+   if(obstacle&&abs(obstacle.x-r.x)<4&&abs(obstacle.y-r.y)<4)
+    y=obstacle.y>0?-1:1
+  }
+  r.boost=!!((b&&r.energy>0||r.burst)&&!r.slow&&!r.blackout&&!r.impact);
   if(r.boost){
    if(r.burst)r.burst=Math.max(0,r.burst-dt);else r.energy=Math.max(0,r.energy-dt*29)
   }
-  const speed=r.slow?(r.weather==='rain'?19:22):r.blackout?33:r.burst?56:r.boost?49:r.kick?37:33;
+  const speed=r.impact?16:r.slow?(r.weather==='rain'?19:22):r.blackout?33:r.burst?56:r.boost?49:r.kick?37:33;
   r.v+=(speed-r.v)*(1-Math.exp(-3.95*dt));
   const k=1-Math.exp(-9*dt),ctrl=r.frost?.65:1,a=r.z*T/lengthLap;
   r.dx+=(clamp(x,-1,1)*18*ctrl-r.dx)*k;r.dy+=(clamp(y,-1,1)*15*ctrl-r.dy)*k;
+  const px=r.x,py=r.y;
   r.x=clamp(r.x+dt*(r.dx-12*(route.yaw(a+10*T/lengthLap)-route.yaw(a))),-16,16);
   r.y=clamp(r.y+dt*(r.dy-2.6*route.pitch(a)+(r.lift?7:0)),-11,11);
-  r.z+=r.v*dt
+  const travel=r.v*dt;
+  // Sweep the flight segment across the obstacle plane exactly once.
+  if(distance>0&&distance<=travel){
+   const f=distance/travel,o=bumper(segment,t-dt*(1-f));
+   if(o&&Math.hypot(px+(r.x-px)*f-o.x,py+(r.y-py)*f-o.y)<=3.6){
+    r.impact=.95;r.combo=0;r.boost=false;tell(r,'범퍼 충돌 · 감속!',.95)
+   }
+  }
+  r.z+=travel
  }
  function tick(dt,inputs=[]){
   if(state.results)return;
@@ -669,7 +752,7 @@ function create({map=0,teams=false,slots=[],random=Math.random}={}){
  }
  return {state,tick,fire,warn,cross,resolve}
 }
-return {path,create,weatherItems,itemInfo,rollWeather,ringScale,escaped,names,routes,points,podium}
+return {path,create,weatherItems,itemInfo,rollWeather,ringScale,escaped,pilots,names,routes,points,podium}
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=CloudRace;
 
@@ -778,7 +861,6 @@ function star(c,x,y,z,r){
  }
 }
 const navy='203258',gold='ffb321',yellow='ffdc43',milk='fff8e7',white='ffffff',ink='291e35',red='ed293c';
-const colors=[['ff3345','b61437','ffe055'],['16bbba','097798','ffad35'],['9761ff','5d35ad','ff88b1'],['ff9326','e64820','48edec'],['408bff','2640a1','fd5e82']];
 function wing(color,span,depth,h,tip,stripes=true){
  // rounded airfoil with painted stripes
  let n=quality===1?64:32;
@@ -793,7 +875,7 @@ function wing(color,span,depth,h,tip,stripes=true){
  }
 }
 function airframe(id){
- let [c,d,t]=colors[id];
+ let [c,d,t]=CloudRace.pilots[id].plane;
  ball(c,0,0,-.3,.82,.77,2.04,.75,44);
  ball(d,0,.55,-.18,.68,.3,.9,.1);
  ball(navy,0,.63,-.15,.62,.25,.81,.15);
@@ -828,33 +910,104 @@ function propeller(){
   ball(milk,0,1.09,0,.146,.05,.046)
  })
 }
+// The same geometry is used for the roster portraits and the aircraft.
 function animal(id){
- let type=id%3,f=['fff9ee','cc773b','ffb44a'][type],sc=['fa3445','ffb11b','ff6688'][type];
+ const {kind,fur:f,scarf}=CloudRace.pilots[id],dark='302844',cocoa='793826';
+ const frog=kind==='frog',bird=kind==='penguin',dragon=kind==='dragon';
+ const sides=[-1,1];
  ball(f,0,.93,0,.471,.453,.4);
- for(let i of [-1,1]){
-  ball(f,i*.45,.901,.365,.18,.18,.17);
+ ball(scarf,0,1.146,0,.541,.178,.508);
+ ball(f,0,1.66,0,.789,.681,.685,.22,44);
+ for(const i of sides){
+  ball(kind==='panda'?dark:f,i*.45,.901,.365,.18,.18,.17);
   group(mat(i*.43,1.997,-.04,-.14,0,-i*.24),()=>{
-   if(type===0){
-    ball(f,0,.32,0,.204,.622,.167,.24);
-    ball('ff99a7',0,.37,.087,.12,.455,.093,.21)
-   }else if(type===1){
-    ball(f,i*.079,.02,0,.297,.281,.18);ball('ffb990',i*.079,.02,.075,.186,.177,.13)
-   }else{
-    rod(f,0,-.14,0,0,.37,0,.319,.047);
-    ball(f,0,.36,0,.049);ball('ff847d',0,.125,.094,.121,.2,.085)
+   switch(kind){
+    case 'rabbit':
+     ball(f,0,.32,0,.204,.622,.167,.24);
+     ball('ff99a7',0,.37,.087,.12,.455,.093,.21);break;
+    case 'bear':case 'panda':{
+     const panda=kind==='panda';
+     ball(panda?dark:f,i*.079,panda?.25:.24,0,.297,.281,.18);
+     ball(panda?'594864':'ffb990',i*.079,panda?.25:.24,.075,.186,.177,.13);break
+    }
+    case 'cat':
+     rod(f,0,-.14,0,i*.073,.583,0,.342,.046);
+     ball(f,i*.073,.58,0,.049);ball('ff847d',i*.053,.365,.086,.107,.166,.082);break;
+    case 'chipmunk':
+     ball(f,i*.072,.255,0,.19,.285,.149);
+     ball('ffba84',i*.072,.288,.082,.113,.197,.091);break;
+    case 'fox':
+     rod(f,0,-.12,0,i*.095,.47,0,.339,.135);
+     rod(dark,i*.095,.47,0,i*.125,.68,0,.136,.029);
+     ball(dark,i*.125,.68,0,.03);
+     ball(milk,i*.065,.225,.15,.136,.26,.095);break;
+    case 'puppy':
+     group(mat(i*.278,-.37,.094,0,0,i*.46),()=>ball('9a4f32',0,0,0,.244,.564,.264));break;
+    case 'dragon':
+     rod('ffe687',0,.037,0,-i*.06,.738,-.12,.158,.032);
+     ball(gold,-i*.06,.738,-.12,.037);
+     for(let j=0;j<3;j++){
+      group(mat(i*.34,-.19+j*.135,-.088,0,0,-i*(1.8-.49*j)),()=>{
+       ball('207698',0,.096,0,.135,.298,.084);
+       ball('81fff0',0,.082,.053,.079,.249,.047)
+      })
+     }break
    }
+  });
+  if(kind==='chipmunk'){
+   for(const [x,color] of [[.235,milk],[.385,cocoa]]){
+    group(mat(i*x,1.72,0,0,0,-i*x*.83),()=>ball(color,0,0,0,.062,.642,.699-x*.19))
+   }
+   ball('ffe5b7',i*.407,1.447,.415,.337,.247,.213)
+  }
+  if(bird)ball(milk,i*.234,1.553,.405,.405,.435,.291);
+  if(kind==='fox')group(mat(i*.366,1.448,.429,0,i*.398,i*.34),()=>ball(milk,0,0,0,.435,.204,.194));
+  if(kind==='panda'||kind==='puppy'&&i===1){
+   group(mat(i*.323,1.621,.566,0,i*.43,i*.48),()=>ball(kind==='panda'?dark:'bc6b39',0,0,0,.206,.248,.093))
+  }
+ }
+ if(kind==='cat'){
+  for(const i of sides)for(let j=0;j<2;j++)rod(cocoa,i*.53,1.51-.074*j,.493,i*.855,1.58-.18*j,.45,.017,.011)
+ }
+ if(kind==='chipmunk'){
+  // Curled plume behind the cockpit.
+  group(mat(.44,1.48,-.89,0,.62,-.18),()=>{
+   hoop(cocoa,0,0,0,.45,.54,.226,.18,-PI*.58,PI*.87);
+   hoop('ffb653',0,0,.161,.45,.54,.084,.18,-PI*.58,PI*.87);
+   ball(f,-.31,.18,0,.288,.313,.24)
   })
  }
- ball(sc,0,1.146,0,.541,.178,.508);
- ball(f,0,1.66,0,.789,.681,.685,.22,44);
- if(type)ball(milk,0,1.483,.52,.417,.257,.193,.19);
- group(mat(0,1.896,0,-.14),()=>{group(mat(0,0,0,PI/2),()=>hoop('6a382b',0,0,0,.712,.629,.082))});
- for(let i of [-1,1]){
+ if(bird||dragon){
+  for(let j=0;j<3;j++){
+   group(mat(0,2.311-j*.108,-.13-j*.21,-.36,0,bird?(j-1)*.59:0),()=>{
+    ball(bird?'4378dc':'a453e0',0,.102,0,.095,.233,.145)
+   })
+  }
+ }
+ if(!bird&&!frog&&kind!=='rabbit'&&!dragon)ball(milk,0,1.483,.52,.417,.257,.193,.19);
+ if(!frog)group(mat(0,1.896,0,PI/2-.14),()=>hoop('6a382b',0,0,0,.712,.629,.082));
+ function eye(size=1){
+  ball(ink,0,0,0,.069*size,.102*size,.038,.06);
+  ball(white,-.015,.04,.035,.022*size)
+ }
+ for(const i of sides){
   ball('723732',i*.748,1.76,-.01,.107,.238,.204);
   ball(gold,i*.804,1.765,-.01,.094,.185,.171,.68);
-  group(mat(i*.306,1.605,.622,0,i*.355),()=>{
-   ball(ink,0,0,0,.069,.102,.038,.06);
-   ball(white,-.015,.04,.035,.022);
+  if(frog){
+   group(mat(i*.373,2.086,.254,0,i*.174),()=>{
+    ball(f,0,0,0,.345,.36,.291);
+    hoop(gold,0,0,.183,.27,.27,.042,.86);
+    ball(milk,0,0,.194,.237,.237,.117);
+    group(mat(0,0,.306),()=>eye(1.54))
+   });
+   ball('ff9997',i*.479,1.629,.548,.118,.071,.042);
+   ball('36855a',i*.08,1.729,.683,.026,.035,.017);
+   continue
+  }
+  const patch=kind==='panda'||kind==='puppy'&&i===1;
+  group(mat(i*.306,1.605,bird?.697:patch?.672:.622,0,i*.355),()=>{
+   if(kind==='panda')ball('594966',0,0,-.015,.106,.14,.025);
+   eye();
    ball('ff96a1',i*.135,-.127,-.057,.117,.064,.032,.15)
   });
   group(mat(i*.303,2.081,.448,-.48,i*.379,-i*.09),()=>{
@@ -865,21 +1018,45 @@ function animal(id){
    ball('a5efff',-.076,.085,.154,.077,.034,.014)
   })
  }
+ if(frog){
+  hoop('384742',0,1.564,.653,.219,.102,.017,.1,PI,T,20);return
+ }
  ball(gold,0,2.104,.536,.102,.045,.054);
- ball('64302e',0,1.548,.699,.045,.03,.027);
- for(let i of [-1,1])hoop(ink,i*.057,1.513,.698,.057,.05,.012,.1,PI,2*PI,13)
+ if(bird){
+  ball('ed7223',0,1.424,.733,.156,.069,.119);
+  ball(gold,0,1.495,.739,.196,.095,.144);return
+ }
+ if(dragon){
+  ball('b9ffe0',0,1.439,.606,.361,.218,.198);
+  for(const i of sides)ball('216580',i*.11,1.5,.791,.032,.042,.02);
+  hoop(ink,0,1.394,.789,.114,.055,.012,.1,PI,T,16);return
+ }
+ if(kind==='chipmunk')for(const i of sides)ball(white,i*.036,1.409,.711,.034,.061,.028);
+ if(kind==='puppy')ball('ff6483',0,1.406,.707,.069,.086,.031);
+ const nose=kind==='puppy'||kind==='fox'||kind==='panda';
+ ball(nose?ink:'64302e',0,1.548,.707,nose?.086:.046,nose?.054:.032,.038);
+ for(const i of sides)hoop(ink,i*.057,1.513,.716,.057,.05,.012,.1,PI,T,13)
 }
-const bodies=colors.map((_,i)=>build(()=>airframe(i),i<3?1:.5)),pilots=colors.map((_,i)=>build(()=>animal(i),i<3?1:.5)),prop=build(propeller);
-const scarfs=colors.slice(0,3).map((_,i)=>build(()=>{
- for(let j=0;j<2;j++)group(mat(0,1.1,-.36,.29+j*.28,.28+j*.19),()=>ball(['fb3045','ffaf17','ff5082'][i],0,0,-.72,.172,.067,.989))
-}));
-const rivals=colors.map((_,i)=>build(()=>{
- airframe(i); group(mat(0,0,-.18),()=>animal(i))
-},.39));
+// Only build full-detail aircraft for pilots seen up close.
+const prop=build(propeller),hangar=[],rivals=[];
+function pilotMesh(id){
+ const parts=hangar[id]??={};
+ return parts.pilot??=build(()=>animal(id))
+}
+function rivalMesh(id){
+ return rivals[id]??=build(()=>{
+  airframe(id);group(mat(0,0,-.18),()=>animal(id))
+ },.39)
+}
 function plane(id,m,time,show=false,boost=false){
- draw(bodies[id],m);draw(pilots[id],mul(m,mat(0,.018*sin(time*3),-.18,0,show?.39+sin(time*1.3)*.08:0,show?.055*sin(time*2):0)));
+ const pilot=pilotMesh(id),parts=hangar[id];
+ parts.body??=build(()=>airframe(id));
+ parts.scarf??=build(()=>{
+  for(let j=0;j<2;j++)group(mat(0,1.1,-.36,.29+j*.28,.28+j*.19),()=>ball(CloudRace.pilots[id].scarf,0,0,-.72,.172,.067,.989))
+ });
+ draw(parts.body,m);draw(pilot,mul(m,mat(0,.018*sin(time*3),-.18,0,show?.39+sin(time*1.3)*.08:0,show?.055*sin(time*2):0)));
  draw(prop,mul(m,mat(0,0,0,0,0,time*(show?4.8:24))));
- draw(scarfs[id%3],mul(m,mat(0,0,0,.087*sin(time*(boost?21:10)))))
+ draw(parts.scarf,mul(m,mat(0,0,0,.087*sin(time*(boost?21:10)))))
 }
 
 function island(mill){
@@ -1001,6 +1178,31 @@ function lobby(t,id,turn){
 addEventListener('resize',resize);
 
 
+// Draw all portraits into the existing GL buffer in one pass, then restore the sky view.
+function portraits(canvases){
+ const world=$('world'),cols=5,rows=Math.ceil(canvases.length/cols);
+ const size=Math.min(224,Math.floor(world.width/cols),Math.floor(world.height/rows));
+ if(size<1)return;
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform4f(uLens,6.65,6.65,0,-.16);gl.uniform1f(uFog,500);
+ const atlas=document.createElement('canvas');
+ atlas.width=cols*size;atlas.height=rows*size;
+ try{
+  canvases.forEach((_,i)=>{
+   gl.viewport(i%cols*size,world.height-(1+Math.floor(i/cols))*size,size,size);
+   draw(pilotMesh(i),mat(0,-1.72,-7.6,.045,-.16,0))
+  });
+  atlas.getContext('2d').drawImage(world,0,0,atlas.width,atlas.height,0,0,atlas.width,atlas.height);
+  canvases.forEach((canvas,i)=>{
+   canvas.width=canvas.height=size;
+   canvas.getContext('2d').drawImage(atlas,i%cols*size,Math.floor(i/cols)*size,size,size,0,0,size,size)
+  })
+ }finally{
+  gl.viewport(0,0,world.width,world.height);
+  lobby(clock,id,turn)
+ }
+}
+
 </script><script>
 'use strict';
 const {names,routes,weatherItems,itemInfo,ringScale,escaped}=CloudRace;
@@ -1026,7 +1228,7 @@ function curve(z){
   p[0]+(n[0]-p[0])*t,p[1]+(n[1]-p[1])*t,p[2]+(n[2]-p[2])*t,1]
 }
 function viewFrom(p){
- const m=curve(p.z),a=T*p.z/lengthLap,lead=route.yaw(a+.075)-route.yaw(a),angle=clamp(lead,-.19,.19),
+ const m=curve(p.z),a=T*p.z/lengthLap,lead=route.yaw(a+.075)-route.yaw(a),angle=clamp(lead,-.29,.29),
  bank=angle*.65,cam=Math.max(11.5,8/ratio),height=cam*.274;
  const view=mul(m,mat(p.x,p.y,0,-route.pitch(a)*.22,-angle*.53,-bank));
  let inv=[view[0],view[4],view[8],0,view[1],view[5],view[9],0,view[2],view[6],view[10],0,0,0,0,1];
@@ -1034,9 +1236,10 @@ function viewFrom(p){
  inv[13]-=height;inv[14]-=cam;
  return {inv,bank,cam,height,fy:1.72-clamp((p.v-33)*.013,0,.215)}
 }
-function choices(i){return course.choices(i)}
-function nearestGate(p,i){return course.nearestGate(p,i)}
-function courseAt(z,lane){return course.courseAt(z,lane)}
+function courseTime(){
+ // Smooth the interval between snapshots using the server clock, even after resume.
+ return game.elapsed+(network&&game.countdown===0&&!game.results?clamp((performance.now()-network.received)/1000,0,.1):0)
+}
 function courseMap(){
  const svg=$('mapPath');svg.setAttribute('points',outline.filter((a,i)=>i%3===0).map(p=>p.join(',')).join(' '));
  $('courseName').textContent=route.name;
@@ -1228,7 +1431,7 @@ function weather(){
  c.fillStyle=g;c.fillRect(x-4*r,y-4*r,8*r,8*r);c.fillStyle=mapId===1?'#fff5bf':'#e0fcff';
  c.beginPath();c.arc(x,y,r,0,T);c.fill()
 }
-function scenery(p,view){
+function scenery(p,view,time){
  function obj(o,z,x,y,size=1,turn=0,level=false){
   if(z<p.z-3)return;
   let m=mul(view.inv,curve(z));
@@ -1248,10 +1451,12 @@ function scenery(p,view){
  }
  for(let j=Math.floor(p.z/9);j<Math.floor(p.z/9)+21;j++){
   let z=j*9;
+  if(mapId===1&&j%3===0&&z/step%12>=5.5&&z/step%12<10)
+   obj(turnBoard,z,-18,1,1,.34);
   for(let s of [-1,1])obj(pegs[mapId],z,s*17,-3,1);
   if(j%2===0&&z<finish){
-   let [x,y]=courseAt(z,0);obj(marker,z,x,y);
-   let [bx,by]=courseAt(z,1);if(abs(bx-x)>1)obj(marker,z,bx,by)
+   let [x,y]=course.courseAt(z,0,time);obj(marker,z,x,y);
+   let [bx,by]=course.courseAt(z,1,time);if(abs(bx-x)>1)obj(marker,z,bx,by)
   }
  }
  for(let j=Math.floor(p.z/step);j<=p.next+4&&j<ringCount;j++){
@@ -1286,6 +1491,44 @@ const planetMesh=build(()=>{
  group(mat(0,0,0,1.24),()=>hoop('ffce65',0,0,0,1.66,1.66,.151))
 },.74);
 
+// The warning badge stays upright while the themed rim spins.
+const bumperBadge=build(()=>{
+ ball('9d1437',0,0,0,2.42,2.42,1.27,.64);
+ hoop('ff3c46',0,0,.51,2.12,2.12,.365,.81);
+ hoop(milk,0,0,1,1.77,1.77,.127);
+ ball('fc303a',0,0,1,1.69,1.69,.385,.46);
+ rod(white,0,-.29,1.452,0,1.03,1.452,.2,.338);
+ ball(white,0,-.892,1.425,.298,.298,.155)
+},.68);
+const bumperRims=routes.map((_,map)=>build(()=>{
+ for(let j=0;j<8;j++)group(mat(0,0,0,0,0,T*j/8),()=>{
+  if(map===0)group(mat(0,2.35,0,0,0,-.53),()=>ball(j%2?milk:gold,0,0,0,.474,.968,.373));
+  if(map===1)ball(j%2?'ff6fa7':'ffbeda',0,2.28,0,.89,.94,.43);
+  if(map===2)rod(j%2?'a3ffff':'45baff',0,1.96,0,0,3.33,0,.84,.06,.8,6);
+  if(map===3)ball(j%2?'ffe644':'ff72ce',0,2.27,0,.954,.895,.74)
+ })
+},.59));
+const turnBoard=build(()=>{
+ ball(navy,0,0,0,3.72,2.49,.41);
+ for(const x of [-1.14,1.1])for(const s of [-1,1])
+  rod(yellow,x-.68,s*1.4,.42,x+.65,0,.42,.399,.399,.32,10)
+},.68);
+const motionArrows=build(()=>{
+ for(const i of [-1,1])for(const j of [-1,1]){
+  rod(navy,i*5.58,j*.97,0,i*6.49,0,0,.38);
+  rod('7fffff',i*5.58,j*.97,.23,i*6.49,0,.23,.255)
+ }
+},.65);
+function drawCourseFeatures(p,frame,time){
+ for(let i=Math.floor(p.z/step);i<=Math.min(47,p.next+2);i++){
+  const obj=course.bumper(i,time);
+  if(!obj||obj.z<p.z)continue;
+  const m=mul(frame(obj.z),mat(obj.x,obj.y,0));
+  draw(bumperRims[mapId],mul(m,mat(0,0,0,0,0,time*1.25)));
+  draw(bumperBadge,m)
+ }
+}
+
 </script><script>
 'use strict';
 function bookPage(odds){
@@ -1303,14 +1546,24 @@ function buildGuide(){
 }
 function itemHud(){
  const p=player,w=p.warning,button=$('item');
- let status=p.ttl>0?p.note:'';
+ let status=p.ttl>0?p.note:'',danger=!!p.impact;
+ const segment=Math.floor(p.z/step+.5);
+ const eta=((segment+.5)*step-p.z)/Math.max(16,p.v);
+ const obstacle=course.bumper(segment,game.elapsed+eta);
+ if(obstacle){
+  const near=Math.hypot(obstacle.x-p.x,obstacle.y-p.y)<4.5;
+  const dodge=obstacle.y>0?'아래로 피하세요 ↓':'위로 피하세요 ↑';
+  status='이동 범퍼 · '+(near?dodge:'빨간 표식을 피하세요!');danger=near
+ }else if(mapId===1&&p.z/step%12>=4.8&&p.z/step%12<6.3){
+  status='오른쪽 180° 헤어핀 ↷'
+ }else if(!status&&route.moving[p.next%lapSize])status='이동 링 · 화살표를 따라가세요';
  if(w){
   let tip=p.item==='feather'?'깃털 사용!':p.item==='mirror'?'거울 사용!':!w.axis?({lift:'하강하세요!',mini:'링 축소 예고',frost:'날개 결빙 예고',eclipse:'가속 중단 예고'})[w.kind]:escaped(p,w)?'위치 유지!':w.kind==='rain'?'좌우로 피하세요!':'위아래로 피하세요!';
   status=itemInfo[w.kind].name+' · '+tip+' '+w.time.toFixed(1)
  }
  $('threat').textContent=status;$('threat').hidden=!status;
- $('threat').classList.toggle('danger',!!w&&!escaped(p,w));
- const active=[['ward','순풍 깃털'],['mirror','거울 구름'],['blackout','가속 중단'],['slow','감속'],['frost','날개 결빙'],['lift','하강하세요!'],['mini','링 축소'],['comet','별빛 항로']].filter(([k])=>p[k]>0);
+ $('threat').classList.toggle('danger',w?!escaped(p,w):danger);
+ const active=[['impact','충돌 감속'],['ward','순풍 깃털'],['mirror','거울 구름'],['blackout','가속 중단'],['slow','감속'],['frost','날개 결빙'],['lift','하강하세요!'],['mini','링 축소'],['comet','별빛 항로']].filter(([k])=>p[k]>0);
  $('weatherTime').hidden=!active.length;
  $('weatherTime').textContent=active.map(([k,n])=>n+' '+p[k].toFixed(1)+'초').join(' · ');
  $('boost').classList.toggle('eclipsed',!!p.blackout);
@@ -1382,7 +1635,7 @@ function weatherFx(){
 const fmt=t=>[Math.floor(t/60),Math.floor(t%60),Math.floor((t*100)%100)].map(n=>('0'+n).slice(-2)).join(':').replace(/:(\d\d)$/,'.$1');
 let id=0,state='menu',previousState,turn=0,sound=true,context,engine,gain,best=0,clock=0,lastFrame=0,keys={},stickX=0,stickY=0,stickId,holding=false;
 let player,foes,countdown,raceTime,ringIndex,rank,boosting,noteTime,particles=[],boostFlash=0;
-const fx=$('fx').getContext('2d'),dot=$('dots').children;
+const fx=$('fx').getContext('2d');
 // Session data lives only in this document. Never put aliases in a URL.
 let guestName='';
 const bestByMap=new Map();
@@ -1470,10 +1723,30 @@ function audioFrame(){
 }
 function choose(dir){
  if(state!=='menu')return;
- id=(id+dir+3)%3;turn=dir*.56;
- $('name').textContent=names[id];Array.from(dot).forEach((el,i)=>el.classList.toggle('active',i===id));
+ id=(id+dir+names.length)%names.length;turn=Math.sign(dir)*.56;
+ $('name').textContent=names[id];
+ $('pilotIndex').textContent=CloudRace.pilots[id].species+'  '+(id+1)+' / '+names.length;
+ $('pilot').setAttribute('aria-label',names[id]+' '+$('pilotIndex').textContent+' · 조종사 선택');
  if(dir){initSound();beep(452,.14,772)}
 }
+$('pilot').onclick=()=>{
+ if(state!=='menu')return;
+ const grid=$('pilotGrid'),dialog=$('roster');
+ if(!grid.children.length){
+  const canvases=CloudRace.pilots.map(({name,species},i)=>{
+   const button=document.createElement('button'),face=document.createElement('canvas');
+   button.append(face);
+   const label=document.createElement('span'),detail=document.createElement('small');
+   label.textContent=name;detail.textContent=species;
+   label.append(detail);button.append(label);grid.append(button);
+   button.onclick=()=>{choose(i-id);dialog.close()};
+   return face
+  });
+  portraits(canvases)
+ }
+ Array.from(grid.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===id)));
+ dialog.showModal();grid.children[id].focus()
+};
 function clearInputs(){
  keys={};holding=false;stickId=undefined;stickX=stickY=0;$('stick').firstElementChild.style.transform=''
 }
@@ -1620,15 +1893,22 @@ function raceView(){
  const p=display(focus),ringIndex=p.next,view=viewFrom(p),{inv,bank,cam,height,fy}=view;
  lens(fy,0,.102,221);
  function frame(z){return mul(inv,curve(z))}
- scenery(p,view);hint=null;tags=[];
+ const time=courseTime();
+ scenery(p,view,time);drawCourseFeatures(p,frame,time);hint=null;tags=[];
  for(let j=Math.max(1,ringIndex-1);j<=Math.min(ringCount,ringIndex+4);j++){
   let z=j*step;if(z<p.z-1.8)continue;let m=frame(z);
   if(j%lapSize===0)draw(finishGate,m);
-  let near=nearestGate(p,j);
-  for(let g of choices(j)){
+  let near=course.nearestGate(p,j,time);
+  for(let g of course.choices(j,time)){
    let base=mul(m,mat(g.x,g.y,0,0,0,0,ringScale(p))),done=j===ringIndex-1?p.passed:null;
    let mesh=done?g.kind===done?gates[1]:gates[2]:g.kind==='item'?itemGate:g.kind==='turbo'?turboGate:gates[0];
    draw(mesh,base);
+   const motion=route.moving[j%lapSize];
+   if(!done&&motion){
+    const [dx,dy,speed]=motion,phase=time*speed+j;
+    const axis=dx&&dy?Math.atan2(-dy*sin(phase),dx*cos(phase)):dx?0:PI/2;
+    draw(motionArrows,mul(base,mat(0,0,0,0,0,axis)))
+   }
    if(!done&&g.kind==='item'&&z-p.z>3)draw(capsule,mul(base,mat(0,.22*sin(clock*3),0,0,.42*sin(clock*2),.21*sin(clock*2.44),clamp((z-p.z-3)/11,.015,1))));
    if(j===ringIndex&&g.kind===near.kind){
     hint=[base[12]*fy/ratio/-base[14],base[13]*fy/base[14]-.102]
@@ -1644,9 +1924,9 @@ function raceView(){
    const q=mul(frame(f.z),mat(f.x,f.y+3.45,0));
    if(q[14]<-2)tags.push({text:safeName(f.name),team:f.team,x:W/2-H/2*fy*q[12]/q[14],y:H/2*(.898+fy*q[13]/q[14])})
   }
-  draw(rivals[f.id],mul(frame(f.z),mat(f.x,f.y,0,.055+(f.dy||0)*.017,PI-(f.dx||0)*.02,-(f.dx||0)*.035+(f.slow?sin(clock*15)*.54:0),.73)))
+  draw(rivalMesh(f.id),mul(frame(f.z),mat(f.x,f.y,0,.055+(f.dy||0)*.017,PI-(f.dx||0)*.02,-(f.dx||0)*.035+(f.slow?sin(clock*15)*.54:0),.73)))
  }
- plane(p.id,mat(0,-height+.066*sin(clock*3.4),-cam,.089+p.dy*.0175,PI-p.dx*.015,-p.dx*.033-bank*1.92+(p.slow&&p.weather==='wake'?.39*sin(clock*16):0),.81),clock,false,boosting);
+ plane(p.id,mat(0,-height+.066*sin(clock*3.4),-cam,.089+p.dy*.0175,PI-p.dx*.015,-p.dx*.033-bank*1.92+(p.impact?.32*p.impact*sin(clock*26):p.slow&&p.weather==='wake'?.39*sin(clock*16):0),.81),clock,false,boosting);
  drawItems(frame,p)
 }
 function effects(dt){
@@ -1728,6 +2008,7 @@ $('fullScreen').onclick=async()=>{
 };
 $('pause').onclick=pause;$('ok').onclick=accept;$('back').onclick=home;
 addEventListener('keydown',e=>{
+ if($('roster').open)return;
  let code=e.code;
  if(state==='guest'){
   if(code==='Escape'&&!e.isComposing&&!composing)leaveGuest();
@@ -1769,7 +2050,8 @@ boost.onpointerdown=e=>{holding=true;boost.setPointerCapture(e.pointerId)};
 boost.onlostpointercapture=()=>holding=false;
 // Clear the session even when a browser parks this page in its back/forward cache.
 addEventListener('pagehide',()=>{
- home();guestName='';best=0;bestByMap.clear();composing=false;
+ if($('roster').open)$('roster').close();
+ home();id=0;choose(0);guestName='';best=0;bestByMap.clear();composing=false;
  $('aliasLabel').textContent='';$('editAlias').setAttribute('aria-label','닉네임 변경');
  state='guest';$('nickname').value='';$('cancelAlias').hidden=true;layout()
 });
@@ -1948,7 +2230,7 @@ function renderRoom(a){
  $('switchTeam').textContent=(a.seats[seat].team?'파랑':'빨강')+' 팀으로 이동';
  $('seats').innerHTML=Array.from({length:4},(_,j)=>{
   let p=a.seats[j],t=a.teams?Number(filled[j]===1):-1;
-  return '<li><b class="team'+t+'">'+(a.teams?(t?'빨강':'파랑'):(j+1)+'번')+'</b> '+(p?safeName(p.name):'AI 대기')+(j===seat?' (나)':'')+(j===0?' · 방장':'')+'</li>'
+  return '<li><b class="team'+t+'">'+(a.teams?(t?'빨강':'파랑'):(j+1)+'번')+'</b> '+(p?safeName(p.name):'AI 대기')+(j===seat?' (나)':'')+(j===0?' · 방장':'')+(p?' · '+names[p.id]:'')+'</li>'
  }).join('');
  $('launch').hidden=seat!==0;$('launch').disabled=a.seats.length<2;
  $('waitText').textContent=seat?'방장이 출발하면 함께 시작해요.':'두 명부터 출발 가능해요. 빈자리는 AI가 맡아요.'

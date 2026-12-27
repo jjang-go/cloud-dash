@@ -217,3 +217,27 @@ func TestForgetGuest(t *testing.T) {
 		}
 	}
 }
+
+func TestPilotRoster(t *testing.T) {
+	if len(rules.Names) != 10 {
+		t.Fatal("unexpected pilot count")
+	}
+	for id := -1; id <= len(rules.Names); id++ {
+		r := testRoom(time.Now())
+		l := lobby{rooms: map[string]*room{r.code: r}}
+		_, s, err := l.enter(command{Op: "join", Code: r.code, Name: "Guest", ID: id}, testPeer())
+		want := id
+		if id < 0 || id >= len(rules.Names) {
+			want = 0
+		}
+		if err != nil || s.ID != want || s.Name != "Guest" {
+			t.Fatalf("pilot %d got %+v, %v", id, s, err)
+		}
+		g := newRace(0, false, []pilot{s.pilot})
+		for i, p := range g.Crew {
+			if p.ID != (want+i)%len(rules.Names) || (p.Bot && p.Name != rules.Names[p.ID]) {
+				t.Fatalf("wrong pilot at slot %d for %d", i, id)
+			}
+		}
+	}
+}

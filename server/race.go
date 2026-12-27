@@ -18,6 +18,8 @@ type route struct {
 	Step        float64
 	Line        [24][2]float64
 	Fork, Fork2 int
+	Moving      map[int][3]float64
+	Bumpers     [][6]float64
 }
 
 type item struct {
@@ -69,6 +71,7 @@ type racer struct {
 	Frost                    float64  `json:"frost,omitempty"`
 	Lift                     float64  `json:"lift,omitempty"`
 	Mini                     float64  `json:"mini,omitempty"`
+	Impact                   float64  `json:"impact,omitempty"`
 	Slow                     float64  `json:"slow,omitempty"`
 	Blackout                 float64  `json:"blackout,omitempty"`
 	Item                     string   `json:"item"`
@@ -135,7 +138,26 @@ type gate struct {
 	kind string
 }
 
-func (r route) gate(i int, alt bool) gate {
+func (r *route) bumper(i int, t float64) (x, y float64, ok bool) {
+	if i < 0 || i >= 48 {
+		return
+	}
+	for _, spec := range r.Bumpers {
+		if int(spec[0]) != i%24 {
+			continue
+		}
+		phase := t*spec[5] + float64(i)
+		x = spec[1] + spec[3]*math.Sin(phase)
+		y = spec[2] + spec[4]*math.Cos(phase)
+		if i >= 24 {
+			x, y = -x, -y
+		}
+		return x, y, true
+	}
+	return
+}
+
+func (r *route) gate(i int, alt bool, t float64) gate {
 	j := i % 24
 	flip := 1.0
 	if i > 24 {
@@ -156,6 +178,11 @@ func (r route) gate(i int, alt bool) gate {
 		return gate{-x, y, "item"}
 	}
 	xy := r.Line[j]
+	if motion, ok := r.Moving[j]; ok {
+		phase := t*motion[2] + float64(i)
+		xy[0] += motion[0] * math.Sin(phase)
+		xy[1] += motion[1] * math.Cos(phase)
+	}
 	kind := "normal"
 	if j%3 == 1 {
 		kind = "item"
@@ -166,8 +193,8 @@ func (r route) gate(i int, alt bool) gate {
 	return gate{xy[0] * flip, xy[1], kind}
 }
 
-func (r route) nearest(p *racer) (gate, float64) {
-	a, b := r.gate(p.Next, false), r.gate(p.Next, true)
+func (r *race) nearest(p *racer) (gate, float64) {
+	a, b := r.gate(p.Next, false, r.Elapsed), r.gate(p.Next, true, r.Elapsed)
 	d := math.Hypot(p.X-a.x, p.Y-a.y)
 	if a != b {
 		if e := math.Hypot(p.X-b.x, p.Y-b.y); e < d {
@@ -183,7 +210,16 @@ func (g *race) angles(t float64) (float64, float64) {
 	case 0:
 		return t + .51*s(2*t) - .21*s(4*t), .265*s(3*t) - .09*s(t)
 	case 1:
-		return t + .34*s(4*t) - .323*s(6*t), .2*s(5*t) + .125*s(t)
+		// Match canyonYaw in engine.js, from gate 6 to 10 of each half.
+		gates := t * 12 / math.Pi
+		half := math.Floor(gates / 12)
+		j := gates - half*12
+		yaw := .32 * s(j*math.Pi/3)
+		if j >= 6 {
+			u := min(1, (j-6)/4)
+			yaw = math.Pi*u - .275*s(2*math.Pi*u)
+		}
+		return half*math.Pi + yaw, .2*s(5*t) + .125*s(t)
 	case 2:
 		return t - .43*s(2*t) + .23*s(4*t), .44*s(3*t) - .24*s(5*t)
 	default:
@@ -195,7 +231,7 @@ func (g *race) steer(p *racer) input {
 	t, i := g.Elapsed, float64(p.Slot)
 	alt := (p.Slot == 1 || p.Slot == 2) != (p.Z >= 24*g.Step)
 	z := (p.Z + g.Step*(.29+.08*math.Sin(t+i))) / g.Step
-	a, b := g.gate(int(z), alt), g.gate(int(z)+1, alt)
+	a, b := g.gate(int(z), alt, t+.28), g.gate(int(z)+1, alt, t+.28)
 	k := (1 - math.Cos(math.Pi*(z-math.Floor(z)))) / 2
 	phase := i*2.18 + t*1.81
 	x := (a.x + (b.x-a.x)*k + (4.15+i*.35)*math.Sin(phase) - p.X - p.DX*.11) * .24
@@ -220,7 +256,7 @@ func (g *race) steer(p *racer) input {
 
 func clamp(v, limit float64) float64 { return max(-limit, min(v, limit)) }
 func (g *race) fly(p *racer, in input) {
-	for _, v := range []*float64{&p.TTL, &p.Ward, &p.Mirror, &p.Frost, &p.Lift, &p.Mini, &p.safe, &p.Slow, &p.Blackout, &p.kick, &p.delay} {
+	for _, v := range []*float64{&p.Impact, &p.TTL, &p.Ward, &p.Mirror, &p.Frost, &p.Lift, &p.Mini, &p.safe, &p.Slow, &p.Blackout, &p.kick, &p.delay} {
 		*v = max(0, *v-dt)
 	}
 	if p.TTL == 0 {
@@ -236,6 +272,7 @@ func (g *race) fly(p *racer, in input) {
 			g.resolve(p, w)
 		}
 	}
+	assistY := p.Bot || in.auto || in.Y == 0
 	if p.Bot || in.auto {
 		in = g.steer(p)
 	} else if in.Fire > p.fireID {
@@ -251,7 +288,18 @@ func (g *race) fly(p *racer, in input) {
 			in.Y = (a.y - p.Y - p.DY*.12) * .23
 		}
 	}
-	p.Boost = (in.Boost && p.Energy > 0 || p.burst > 0) && p.Slow == 0 && p.Blackout == 0
+	segment := int(p.Z / g.Step)
+	distance := (float64(segment)+.5)*g.Step - p.Z
+	if (in.auto || p.Comet > 0 && assistY) && distance > 0 && distance < g.Step*.45 {
+		x, y, ok := g.bumper(segment, g.Elapsed+distance/max(22, p.V))
+		if ok && math.Abs(x-p.X) < 4 && math.Abs(y-p.Y) < 4 {
+			in.Y = 1
+			if y > 0 {
+				in.Y = -1
+			}
+		}
+	}
+	p.Boost = (in.Boost && p.Energy > 0 || p.burst > 0) && p.Slow == 0 && p.Blackout == 0 && p.Impact == 0
 	if p.Boost {
 		if p.burst > 0 {
 			p.burst = max(0, p.burst-dt)
@@ -261,6 +309,8 @@ func (g *race) fly(p *racer, in input) {
 	}
 	speed := 33.0
 	switch {
+	case p.Impact > 0:
+		speed = 16
 	case p.Slow > 0:
 		speed = 22
 		if p.Weather == "rain" {
@@ -287,9 +337,23 @@ func (g *race) fly(p *racer, in input) {
 	angle := 2 * math.Pi / (24 * g.Step)
 	yaw, pitch := g.angles(p.Z * angle)
 	next, _ := g.angles((p.Z + 10) * angle)
+	px, py := p.X, p.Y
 	p.X = clamp(p.X+dt*(p.DX-12*(next-yaw)), 16)
 	p.Y = clamp(p.Y+dt*(p.DY-2.6*pitch+lift), 11)
-	p.Z += p.V * dt
+	travel := p.V * dt
+	// Test the interpolated position at the instant we cross the bumper plane.
+	if distance > 0 && distance <= travel {
+		f := distance / travel
+		x, y, ok := g.bumper(segment, g.Elapsed-dt*(1-f))
+		if ok && math.Hypot(px+(p.X-px)*f-x, py+(p.Y-py)*f-y) <= 3.6 {
+			p.Impact = .95
+			p.Combo = 0
+			p.Boost = false
+			p.tell("범퍼 충돌 · 감속!")
+			p.TTL = .95
+		}
+	}
+	p.Z += travel
 }
 
 func (g *race) tick(inputs [4]input) {

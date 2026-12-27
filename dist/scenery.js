@@ -175,7 +175,7 @@ function weather(){
  c.fillStyle=g;c.fillRect(x-4*r,y-4*r,8*r,8*r);c.fillStyle=mapId===1?'#fff5bf':'#e0fcff';
  c.beginPath();c.arc(x,y,r,0,T);c.fill()
 }
-function scenery(p,view){
+function scenery(p,view,time){
  function obj(o,z,x,y,size=1,turn=0,level=false){
   if(z<p.z-3)return;
   let m=mul(view.inv,curve(z));
@@ -195,10 +195,12 @@ function scenery(p,view){
  }
  for(let j=Math.floor(p.z/9);j<Math.floor(p.z/9)+21;j++){
   let z=j*9;
+  if(mapId===1&&j%3===0&&z/step%12>=5.5&&z/step%12<10)
+   obj(turnBoard,z,-18,1,1,.34);
   for(let s of [-1,1])obj(pegs[mapId],z,s*17,-3,1);
   if(j%2===0&&z<finish){
-   let [x,y]=courseAt(z,0);obj(marker,z,x,y);
-   let [bx,by]=courseAt(z,1);if(abs(bx-x)>1)obj(marker,z,bx,by)
+   let [x,y]=course.courseAt(z,0,time);obj(marker,z,x,y);
+   let [bx,by]=course.courseAt(z,1,time);if(abs(bx-x)>1)obj(marker,z,bx,by)
   }
  }
  for(let j=Math.floor(p.z/step);j<=p.next+4&&j<ringCount;j++){
@@ -232,3 +234,41 @@ const planetMesh=build(()=>{
  ball('ce70ff',0,0,0,1,1,1,.67);
  group(mat(0,0,0,1.24),()=>hoop('ffce65',0,0,0,1.66,1.66,.151))
 },.74);
+
+// The warning badge stays upright while the themed rim spins.
+const bumperBadge=build(()=>{
+ ball('9d1437',0,0,0,2.42,2.42,1.27,.64);
+ hoop('ff3c46',0,0,.51,2.12,2.12,.365,.81);
+ hoop(milk,0,0,1,1.77,1.77,.127);
+ ball('fc303a',0,0,1,1.69,1.69,.385,.46);
+ rod(white,0,-.29,1.452,0,1.03,1.452,.2,.338);
+ ball(white,0,-.892,1.425,.298,.298,.155)
+},.68);
+const bumperRims=routes.map((_,map)=>build(()=>{
+ for(let j=0;j<8;j++)group(mat(0,0,0,0,0,T*j/8),()=>{
+  if(map===0)group(mat(0,2.35,0,0,0,-.53),()=>ball(j%2?milk:gold,0,0,0,.474,.968,.373));
+  if(map===1)ball(j%2?'ff6fa7':'ffbeda',0,2.28,0,.89,.94,.43);
+  if(map===2)rod(j%2?'a3ffff':'45baff',0,1.96,0,0,3.33,0,.84,.06,.8,6);
+  if(map===3)ball(j%2?'ffe644':'ff72ce',0,2.27,0,.954,.895,.74)
+ })
+},.59));
+const turnBoard=build(()=>{
+ ball(navy,0,0,0,3.72,2.49,.41);
+ for(const x of [-1.14,1.1])for(const s of [-1,1])
+  rod(yellow,x-.68,s*1.4,.42,x+.65,0,.42,.399,.399,.32,10)
+},.68);
+const motionArrows=build(()=>{
+ for(const i of [-1,1])for(const j of [-1,1]){
+  rod(navy,i*5.58,j*.97,0,i*6.49,0,0,.38);
+  rod('7fffff',i*5.58,j*.97,.23,i*6.49,0,.23,.255)
+ }
+},.65);
+function drawCourseFeatures(p,frame,time){
+ for(let i=Math.floor(p.z/step);i<=Math.min(47,p.next+2);i++){
+  const obj=course.bumper(i,time);
+  if(!obj||obj.z<p.z)continue;
+  const m=mul(frame(obj.z),mat(obj.x,obj.y,0));
+  draw(bumperRims[mapId],mul(m,mat(0,0,0,0,0,time*1.25)));
+  draw(bumperBadge,m)
+ }
+}

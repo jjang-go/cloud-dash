@@ -1,5 +1,5 @@
 {
- "name":"cloud-dash-mobile","private":true,"version":"3.2.0","main":"index.js",
+ "name":"cloud-dash-mobile","private":true,"version":"3.3.0","main":"index.js",
  "scripts":{"start":"expo start","ios":"expo run:ios","android":"expo run:android","align":"expo install --fix"},
  "dependencies":{"expo":"~56.0.0","react":"19.2.3","react-native":"~0.85.0","react-native-webview":"13.16.1"}
 }

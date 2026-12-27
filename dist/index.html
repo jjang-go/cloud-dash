@@ -70,8 +70,12 @@
 <button class="primary" id="start"><svg><use href="#check"/></svg>레이스 시작</button>
 <button id="multi">친구와 비행 <span>2~4인</span></button></div>
 </section>
-<div id="selector"><button class="circle prev" aria-label="이전 조종사"></button><div id="pilot" aria-live="polite"><strong id="name">루루</strong><div id="dots"><i></i><i></i><i></i></div></div><button class="circle next" aria-label="다음 조종사"></button></div>
+<div id="selector"><button class="circle prev" aria-label="이전 조종사"></button><button id="pilot" aria-haspopup="dialog" aria-live="polite"><strong id="name">루루</strong><span id="pilotIndex"></span></button><button class="circle next" aria-label="다음 조종사"></button></div>
 </main>
+<dialog id="roster" aria-labelledby="rosterTitle">
+<form method="dialog"><h2 id="rosterTitle">조종사 선택</h2><button aria-label="닫기">×</button></form>
+<div id="pilotGrid"></div>
+</dialog>
 <div id="hud" hidden>
 <div id="standing"><strong id="rank">4</strong> / 4</div>
 <span id="score"></span><div id="topStats"><span id="lap">LAP 1/2</span><b id="timer">00:00.00</b></div>
@@ -93,8 +97,9 @@
 <div><b>상승 · 하강</b><span>↑ ↓ &nbsp; / &nbsp; W S</span></div>
 <div><b>부스터 · 아이템</b><span>Space · E</span></div>
 <div><b>일시 정지</b><span>Esc</span></div>
-<p>메뉴에서 ↑ ↓로 맵을, ← →로 조종사를 골라요. 두 바퀴를 모두 완주하면 종합 점수로 승부해요.</p>
+<p>메뉴에서 ↑ ↓로 맵을, ← → 또는 이름 버튼으로 조종사를 골라요. 두 바퀴를 모두 완주하면 종합 점수로 승부해요.</p>
 <p class="touch">왼쪽 패드로 조종하고 번개 버튼으로 가속해요. 아이템을 눌러 사용하세요.</p>
+<p>화살표가 붙은 링은 움직여요. 빨간 느낌표 범퍼에 닿으면 0.95초간 감속하고 연속 기록이 끊겨요. 벚꽃 계곡에서는 노란 표지판을 따라 크게 돌아요.</p>
 <p>황금 링은 부스터 충전, 보라색 링은 빈 슬롯에 아이템 지급, 하늘색 링은 즉시 가속이에요. 갈림길에서는 한쪽만 통과해도 돼요.</p>
 <p>도착 순서대로 500·400·320·250점, 링마다 10점, 중앙 통과 시 3점 추가, 4연속마다 10점이에요. 방해·방어·회피 성공은 한 번에 10점씩 최대 60점이에요.</p><p>팀전은 두 명의 점수를 합산해요. 같은 팀끼리는 방해할 수 없어요. 경기 중 순위는 비행 거리 기준이에요.</p><p>아이템은 링을 지날 때의 순위에 따라 달라져요. 시작 화면의 깃털 버튼에서 효과와 확률을 확인하세요.</p></div>
 <section id="book" hidden>
