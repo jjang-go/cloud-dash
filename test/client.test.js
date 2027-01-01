@@ -26,6 +26,20 @@ test('standalone browser scripts render the lobby, spectator view, results and r
 });
 module.exports={runtime};
 
+test('key events without a code fall back to the key or keyCode',()=>{
+ vm.runInContext(`
+ assert.equal(keyOf({code:'KeyE',key:'ㄷ',keyCode:229}),'KeyE');
+ assert.equal(keyOf({code:'',key:'ㄷ',keyCode:229}),'KeyE');
+ assert.equal(keyOf({code:'',key:'E',keyCode:69}),'KeyE');
+ assert.equal(keyOf({code:'',key:'Unidentified',keyCode:69}),'KeyE');
+ assert.equal(keyOf({code:'',key:'Shift',keyCode:16}),'ShiftLeft');
+ assert.equal(keyOf({code:'',key:' ',keyCode:32}),'Space');
+ assert.equal(keyOf({code:'',key:'ArrowUp',keyCode:38}),'ArrowUp');
+ assert.equal(keyOf({code:'ShiftRight',key:'Shift',keyCode:16}),'ShiftRight');
+ assert.equal(keyOf({code:'',key:'Process',keyCode:229}),'Process');
+ `,runtime())
+});
+
 test('two front ends using the in-process API can choose one team and receive matching results',async()=>{
  const {createLobby}=require('../server/rooms'),{handler}=require('../server/index'),{Readable}=require('node:stream');
  let now=0;const lobby=createLobby(()=>now),api=handler(lobby);
